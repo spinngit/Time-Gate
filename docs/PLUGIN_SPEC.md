@@ -1,6 +1,6 @@
 # Time Gate Plugin Specification
 
-- 文書状態: Draft 0.5
+- 文書状態: Draft 0.6
 - プラグイン名: Time Gate
 - 対象: Windows x64 / VST3 / Ableton Live
 - 実装技術: C++ / JUCE / CMake
@@ -8,6 +8,7 @@
 
 ## 変更履歴
 
+- Draft 0.6: ステレオ検出、検出エンベロープ、ヒステリシス、固定フェード、時間のサンプル数変換、状態途中のパラメータ変更、0秒時の有限な状態遷移、DSP初期化とホストトランスポートの仕様を確定し、JUCE submoduleの現在状態を反映
 - Draft 0.5: APVTSのルート状態名、5パラメータのJUCE型・範囲・interval・正規化・表示入力変換、およびホスト状態の保存復元方式を確定
 
 ## 1. 概要
@@ -78,23 +79,24 @@ SHOTと長いLockout Timeを組み合わせ、一定区間内の最初のアタ�
 初期版のThreshold検出方式は以下のとおりとする。
 
 - 入力音声の生のサンプル値を、そのままThreshold判定に使用しない
-- 入力音声の絶対値をもとに、高速な平滑化ピーク・エンベロープを生成する
+- 入力絶対値に対するサンプル単位のピーク・エンベロープフォロワーを使用する
+- モノラルでは、そのサンプルの絶対値を検出入力とする
+- ステレオでは、同じサンプル位置における左右チャンネルの絶対値のうち、大きい方を検出入力とする
+- 左右で別々の状態機械を持たず、1つの共有検出エンベロープと1つの共有ゲート状態を使用する
+- ゲート用エンベロープは両チャンネルへ同じ値を適用する
+- 検出エンベロープのAttack Timeは内部固定値0.10 msとする
+- 検出エンベロープのRelease Timeは内部固定値30.00 msとする
+- AttackとReleaseの係数は、`prepareToPlay()`で渡されたsample rateから計算する
+- AttackとReleaseはユーザー向けパラメータにしない
 - Thresholdの下側から上側への通過は、この検出用エンベロープを基準に判定する
 - 低音波形の各周期やゼロクロスを、別々のアタックとして誤検出しない設計とする
-- Threshold付近の微小な揺れによる連続トリガーを防ぐため、内部固定のヒステリシスを使用する
-- 再アーム判定には、上向き通過に使うThresholdより低い内部Thresholdを使用する
+- Threshold付近の微小な揺れによる連続トリガーを防ぐため、内部固定値3.00 dBのヒステリシスを使用する
+- 再アームThresholdは、ユーザーが設定したThresholdより3.00 dB低い値とする
+- 検出エンベロープが再アームThreshold以下まで下がった場合に、次の上向き交差を受け付けられる状態へ戻す
+- ヒステリシス幅はユーザー向けパラメータにしない
 - 検出用エンベロープと、Wet信号に適用するゲート用フェードは、別の処理として実装する
 - 検出処理に先読みを使用しない
 - 検出処理による追加レイテンシーを報告しない
-
-以下は未決事項として残す。
-
-- 検出用エンベロープのAttack時間
-- 検出用エンベロープのRelease時間
-- ヒステリシス幅
-- ステレオ時に左右チャンネルの検出値をどのように統合するか
-
-これらは実際のシンセベース素材を使った試験で確定する。
 
 ## 5. UI仕様
 
@@ -168,6 +170,15 @@ Trigger ModeはAudioProcessorValueTreeStateへ接続し、DAWプロジェクト�
 
 - Wet信号を強制的にデジタルゼロにする状態。
 - Lockout Time中は通常のThreshold交差によってOPENへ移行しない。
+
+### 0秒時の有限な状態遷移
+
+- Open Timeが0サンプルの場合、そのトリガーではWet信号を1サンプルも出力せずLOCKOUTへ進む
+- Lockout Timeが0サンプルの場合でも、LOCKOUT終了判定を再帰的に同一サンプル内で繰り返さない
+- 0サンプルのLOCKOUT終了判定は、次のサンプル処理機会に1回だけ行う
+- RETRIG、Open Time 0秒、Lockout Time 0秒、入力がThreshold以上という組み合わせでも、1サンプル内で無限に状態遷移しない
+- 1サンプル内に新しいOPEN周期を開始できる回数は最大1回とする
+- 上記の場合もクラッシュ、停止、負のカウンター、無限ループを発生させない
 
 ## 8. Thresholdパラメータ
 
@@ -246,22 +257,15 @@ Trigger ModeはAudioProcessorValueTreeStateへ接続し、DAWプロジェクト�
 
 ## 10. フェード仕様
 
-初期候補は既存仕様どおりとする。
-
-- Fade In: 2.00 ms
-- Fade Out: 2.00 ms
-
-以下を追加する。
-
-- Fade InとFade OutはOpen Timeの中に含める
-- 開発中はFade InとFade Outを独立して調整できる
-- 開発者用パネル上の調整範囲は、初期候補として0.00～10.00 msとする
-- Fade InとFade Outの合計がOpen Time以下なら、そのまま使用する
-- Fade InとFade Outの合計がOpen Timeを超える場合は、両者の比率を維持したままOpen Time内へ収まるように短縮する
-- Open Timeが0秒の場合でも、クラッシュ、負数、無限ループを起こさない
-- Fade InとFade Outの最終固定値は、実際のシンセベース素材で試聴して決定する
-- 通常ユーザー向けUIにはFade InとFade Outを表示しない
-- 最終版でも、IsDebugを1にすることで再調整できる構造を残す
+- Fade InとFade Outは、それぞれ内部固定値2.00 msとする
+- 2.00 msは初期候補ではなく、Draft 0.6時点の確定仕様とする
+- フェードカーブはリニアとする
+- Fade InとFade OutはOpen Time全体に含める
+- Open Timeが4.00 ms以上の場合は、先頭2.00 msをFade In、末尾2.00 msをFade Outとする
+- Open Timeが4.00 ms未満の場合は、Open Timeを前半と後半へ可能な限り均等に分け、前半をFade In、後半をFade Outとする
+- Fade InとFade Outを重複させない
+- Open Timeが0サンプルの場合、Wet信号を出力しない
+- Fade InとFade Outはユーザー向けパラメータにしない
 
 ## 11. Trigger Mode
 
@@ -297,6 +301,8 @@ SHOTとRETRIGの既存の状態遷移仕様は変更しない。
 - LOCKOUT終了時点で入力レベルがThreshold以上なら、即座に次のOPENを開始する
 - LOCKOUT終了時点でThreshold未満なら、ARMEDへ戻る
 
+LOCKOUT終了時の遷移判定には、その時点におけるTrigger Modeの現在値を使用する。
+
 ## 12. 音声仕様
 
 - OPEN中のみWet信号を出力する
@@ -313,6 +319,8 @@ Output = Dry × (1.0 - m) + Wet × m
 
 - Dry/Wetが0%なら、状態にかかわらずDry入力を出力する
 - Dry/Wetが100%でARMEDまたはLOCKOUTなら、出力はデジタルゼロになる
+- Dry/Wetには5.00 msのリニア平滑化を使用する
+- Dry/Wetの5.00 ms平滑化時間は内部固定値で、ユーザー向けパラメータにしない
 
 ## 13. リアルタイム処理
 
@@ -322,7 +330,20 @@ Output = Dry × (1.0 - m) + Wet × m
 - processBlock内でロックや待機を行わない
 - processBlock内でコンソール出力を行わない
 - 状態時間はサンプル数で管理する
-- prepareToPlayでサンプルレート変更に対応する
+- Open Time、Lockout Time、固定フェード時間は、秒数×sample rateを最も近い整数サンプルへ丸める
+- 実装では`std::llround`相当の丸めを使用する
+- 変換結果は0以上の整数へ制限する
+- Open TimeはOPENへ入る時点の値をサンプル数へ変換して固定し、そのOPENが終了するまで変更しない
+- OPEN途中でのOpen Time変更は、次にOPENへ入るときから反映する
+- Lockout TimeはLOCKOUTへ入る時点の値をサンプル数へ変換して固定し、そのLOCKOUTが終了するまで変更しない
+- LOCKOUT途中でのLockout Time変更は、次にLOCKOUTへ入るときから反映する
+- Thresholdは現在値を検出処理へ反映し、専用の平滑化は行わない
+- `prepareToPlay()`では、検出エンベロープ、ゲート用エンベロープ、状態カウンター、再アーム状態を初期化し、ARMEDへ戻す
+- sample rateが変更された場合も、`prepareToPlay()`によって同じ安全な初期化を行う
+- `releaseResources()`でも一時的なDSP状態を安全な初期値へ戻す
+- プラグインはホストの再生位置、小節位置、再生開始、停止、シーク、ループジャンプを状態機械の条件に使用しない
+- ホストの停止、再開、シーク、ループジャンプだけを理由とした明示的な状態リセットは行わない
+- ホストが`prepareToPlay()`を再度呼んだ場合は、その時点で安全な初期化を行う
 - 不要なレイテンシーを追加しない
 - 初期版では先読み処理を行わない
 - 音声スレッドからUIを直接更新しない
@@ -340,9 +361,8 @@ Output = Dry × (1.0 - m) + Wet × m
 - 復元したXMLが有効で、ルート要素がAPVTSのルート状態名`TimeGateParameters`と一致する場合だけAPVTSの`replaceState()`で状態を置き換える
 - 不正なデータ、またはルート名が異なるデータではAPVTSの状態を変更しない
 - DAWのプロジェクト保存と再読み込みで5つの公開パラメータを復元する
-- 一時的なARMED、OPEN、LOCKOUT状態はDAW保存対象にしない
-- 再生開始時またはプラグイン初期化時は安全な状態から開始する
-- 初期状態はARMEDとする
+- ARMED、OPEN、LOCKOUT、状態カウンター、検出エンベロープ、ゲート用エンベロープ、再アーム状態などの一時的DSP状態は保存・復元しない
+- プラグイン生成時の安全な初期状態はARMEDとする
 - 音価参照表示、IsDebug、開発者用調整値は保存対象にしない
 - このホスト状態保存と復元はパラメータ基盤の実装範囲に含める
 - ホスト状態保存はユーザーが名前を付けて管理するプリセット機能とは別の機能とする
@@ -566,11 +586,6 @@ Draft 0.5で確定したAPVTSの`NormalisableRange`と正規化マッピング�
 - 各時間領域へ割り当てるノブ可動域
 - skew値またはカーブ指数を採用する場合はその値
 
-### Fade:
-
-- Fade In
-- Fade Out
-
 開発者用パネルには以下の操作を配置する。
 
 - Apply
@@ -580,7 +595,6 @@ Draft 0.5で確定したAPVTSの`NormalisableRange`と正規化マッピング�
 Applyの仕様:
 
 - 入力した調整値を現在の通常UIのノブ操作マッピングへ反映する
-- Fade InとFade Outの調整値をDSPへ反映する
 - 再ビルドせず、プラグインを使用しながら操作感を試せること
 - 音声処理を停止させるロックや待機を使用しない
 - 不正な調整値は拒否するか安全な範囲へ制限する
@@ -589,7 +603,6 @@ Resetの仕様:
 
 - 開発初期候補の設定値へ戻す
 - Thresholdの初期候補は25% / 35% / 40%の配分を含む
-- Fade InとFade Outの初期候補はそれぞれ2.00 ms
 - Reset後もApply操作によって反映する設計としてよい
 
 Copy Settingsの仕様:
@@ -597,7 +610,7 @@ Copy Settingsの仕様:
 - 現在の全調整値をプレーンテキストとしてクリップボードへコピーする
 - 小数点にはピリオドを使用する
 - 項目名が安定した機械的に読みやすい形式とする
-- Threshold UI Mapping、Time UI Mapping、Fade In、Fade Outの全値を含める
+- Threshold UI MappingとTime UI Mappingの全値を含める
 - コピーしたテキストをChatGPTへ貼り、最終値を仕様書および固定コードへ正確に転記できること
 - スクリーンショットがなくても、Copy Settingsの結果だけで全調整値を確認できること
 
@@ -685,9 +698,16 @@ JUCEの利用条件については、配布前の再確認事項として残す�
 - 0秒と4秒へ正確に到達できる
 - 1秒未満はms、1秒以上はsで表示される
 - 値表示は小数点以下2桁である
-- 初期候補としてFade In 2.00 ms、Fade Out 2.00 msで動作する
-- Open Timeよりフェード合計が長い場合に安全に短縮される
+- Fade InとFade Outが固定値2.00 msのリニアフェードとして動作する
+- Open Timeが4.00 ms未満の場合、前半と後半へ可能な限り均等に分けられ、フェードが重複しない
 - Open Timeが0秒でもクラッシュや無限ループが起きない
+- RETRIG、Open Time 0秒、Lockout Time 0秒、入力がThreshold以上の場合も、1サンプル内で無限に状態遷移しない
+- Open Time、Lockout Time、固定フェード時間が`std::llround`相当で最も近い整数サンプルへ変換される
+- OPEN途中のOpen Time変更は次のOPENから反映される
+- LOCKOUT途中のLockout Time変更は次のLOCKOUTから反映される
+- Dry/Wet変更に5.00 msのリニア平滑化が適用される
+- sample rate変更に伴う`prepareToPlay()`で一時的DSP状態がARMEDへ初期化される
+- 停止、再開、シーク、ループジャンプだけを理由に状態がリセットされない
 - OPEN中に中央インジケーターが黄色く点灯する
 - ARMED中は暗く表示される
 - LOCKOUT中も暗く表示される
@@ -731,8 +751,10 @@ Manufacturer CodeとPlugin Codeは大文字・小文字を含めて、上記の4
 - 使用バージョン: JUCE 8.0.15
 - バージョンを固定して使用する
 - 管理方法: Git submodule
-- 配置予定場所: external/JUCE
-- submodule追加は次の開発工程で行い、今回の作業では追加しない
+- 配置場所: external/JUCE
+- JUCEはGit submoduleとして`external/JUCE`に追加済みとする
+- 固定コミット: `91ad83ae34a81e0833b1a2b0866f54846370ae53`
+- CMakeでは`add_subdirectory(external/JUCE)`を使用する
 
 ### 音声チャンネル構成
 
@@ -746,7 +768,7 @@ Manufacturer CodeとPlugin Codeは大文字・小文字を含めて、上記の4
 - 入出力のチャンネル数は一致させる
 - モノラルからステレオ、またはステレオからモノラルへの自動変換は行わない
 - 上記以外のチャンネル構成は受け付けない
-- ステレオ時のゲート判定方法は、Threshold検出仕様が確定するまで未決事項とする
+- ステレオ時は、同じサンプル位置における左右チャンネルの絶対値のうち大きい方を検出入力とし、1つの共有検出エンベロープと1つの共有ゲート状態を使用する
 
 ### GitHub管理方針
 
@@ -758,10 +780,6 @@ Manufacturer CodeとPlugin Codeは大文字・小文字を含めて、上記の4
 
 以下を未決事項として残す。
 
-- 検出用エンベロープのAttack時間
-- 検出用エンベロープのRelease時間
-- ヒステリシス幅
-- ステレオ時の検出レベル統合方法
 - 通常UIにおけるThreshold操作マッピングの正確な区分境界
 - 通常UIにおけるThreshold各領域への正確なノブ可動域配分
 - 通常UIにおけるThreshold区分境界の正確な補間方法
@@ -770,11 +788,6 @@ Manufacturer CodeとPlugin Codeは大文字・小文字を含めて、上記の4
 - 通常UIにおけるOpen Time／Lockout Time各領域への正確なノブ可動域配分
 - 通常UIの時間操作マッピングでskew factorまたは区分マッピングのどちらを使用するか
 - 時間値の入力・表示における正確な丸め規則
-- Fade Inの最終固定値
-- Fade Outの最終固定値
-- パラメータ値をサンプル数へ変換するときの正確な丸め規則
-- Open TimeをOPEN途中で変更した場合の反映タイミング
-- Lockout TimeをLOCKOUT途中で変更した場合の反映タイミング
 - 通常UIの正確なピクセルサイズ
 - 開発者用パネルを含むUIの正確なピクセルサイズ
 - UIの余白
