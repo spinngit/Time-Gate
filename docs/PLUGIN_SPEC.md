@@ -1,6 +1,6 @@
 # Time Gate Plugin Specification
 
-- 文書状態: Draft 0.6
+- 文書状態: Draft 0.7
 - プラグイン名: Time Gate
 - 対象: Windows x64 / VST3 / Ableton Live
 - 実装技術: C++ / JUCE / CMake
@@ -8,6 +8,7 @@
 
 ## 変更履歴
 
+- Draft 0.7: 検出エンベロープの計算式、Thresholdと再アームの判定順序、サンプル単位の状態処理順序、状態カウンター、フェードのサンプル配分と端点、およびDry/Wet平滑化を一意に確定
 - Draft 0.6: ステレオ検出、検出エンベロープ、ヒステリシス、固定フェード、時間のサンプル数変換、状態途中のパラメータ変更、0秒時の有限な状態遷移、DSP初期化とホストトランスポートの仕様を確定し、JUCE submoduleの現在状態を反映
 - Draft 0.5: APVTSのルート状態名、5パラメータのJUCE型・範囲・interval・正規化・表示入力変換、およびホスト状態の保存復元方式を確定
 
@@ -86,17 +87,67 @@ SHOTと長いLockout Timeを組み合わせ、一定区間内の最初のアタ�
 - ゲート用エンベロープは両チャンネルへ同じ値を適用する
 - 検出エンベロープのAttack Timeは内部固定値0.10 msとする
 - 検出エンベロープのRelease Timeは内部固定値30.00 msとする
-- AttackとReleaseの係数は、`prepareToPlay()`で渡されたsample rateから計算する
+- `attackTimeSeconds`は0.00010、`releaseTimeSeconds`は0.03000とする
+- Attack TimeとRelease Timeは、1次IIRフィルターが最終値へ約63.2%到達する時定数として定義する
+- AttackとReleaseの係数は、`prepareToPlay()`で渡されたsample rateから自然指数関数を使用して計算する
 - AttackとReleaseはユーザー向けパラメータにしない
-- Thresholdの下側から上側への通過は、この検出用エンベロープを基準に判定する
+- 検出入力と検出エンベロープはリニアゲイン値で扱い、dB値のままエンベロープ処理しない
 - 低音波形の各周期やゼロクロスを、別々のアタックとして誤検出しない設計とする
 - Threshold付近の微小な揺れによる連続トリガーを防ぐため、内部固定値3.00 dBのヒステリシスを使用する
-- 再アームThresholdは、ユーザーが設定したThresholdより3.00 dB低い値とする
-- 検出エンベロープが再アームThreshold以下まで下がった場合に、次の上向き交差を受け付けられる状態へ戻す
 - ヒステリシス幅はユーザー向けパラメータにしない
 - 検出用エンベロープと、Wet信号に適用するゲート用フェードは、別の処理として実装する
 - 検出処理に先読みを使用しない
 - 検出処理による追加レイテンシーを報告しない
+
+### 検出エンベロープの計算式
+
+検出入力を`x`、直前の検出エンベロープを`ePrev`、現在の検出エンベロープを`e`とする。
+
+```text
+attackCoefficient =
+    exp(-1 / (attackTimeSeconds × sampleRate))
+
+releaseCoefficient =
+    exp(-1 / (releaseTimeSeconds × sampleRate))
+```
+
+各サンプルで次の式により更新する。
+
+```text
+x > ePrevの場合:
+e = attackCoefficient × ePrev
+    + (1 - attackCoefficient) × x
+
+それ以外:
+e = releaseCoefficient × ePrev
+    + (1 - releaseCoefficient) × x
+```
+
+### Thresholdと再アームThreshold
+
+ユーザー設定Thresholdを`thresholdDb`とし、判定に使用するリニアゲイン値を次のように求める。
+
+```text
+triggerThreshold =
+    decibelsToGain(thresholdDb)
+
+rearmThreshold =
+    decibelsToGain(thresholdDb - 3.00)
+```
+
+検出エンベロープを更新した後、各サンプルで次の順序により判定する。
+
+1. `isTriggerArmed`が`false`で、検出エンベロープが`rearmThreshold`以下なら`true`へ戻す。
+2. `isTriggerArmed`が`true`で、検出エンベロープが`triggerThreshold`以上なら、そのサンプルでトリガーイベントを1回発生させ、直ちに`false`へする。
+
+- 1サンプルで発生できるトリガーイベントは最大1回とする
+- 初期状態では`isTriggerArmed`は`true`とする
+- リセット後、最初の入力サンプルで検出エンベロープがThreshold以上に達した場合はトリガー可能とする
+- OPEN中、または残りサンプル数が1以上のLOCKOUT中に発生したトリガーイベントは保存・予約せず、そのサンプルで消費して無視する
+- 残りサンプル数0を前のサンプルから持ち越したLOCKOUT終了判定サンプルでは、同じサンプルで新しく発生したトリガーイベントを第7節のLOCKOUT終了規則に従って扱う。このイベントも次のサンプルへ保存・予約しない
+- 再アーム処理自体はARMED、OPEN、LOCKOUTのすべてで継続する
+- Threshold変更は現在の`triggerThreshold`と`rearmThreshold`へ直ちに反映する
+- Thresholdを下げたことで、ARMED中の検出エンベロープが新しい`triggerThreshold`以上になった場合もトリガー条件を満たす
 
 ## 5. UI仕様
 
@@ -158,18 +209,19 @@ Trigger ModeはAudioProcessorValueTreeStateへ接続し、DAWプロジェクト�
 ### ARMED
 
 - トリガーを待つ状態。
-- Thresholdを下から上へ超えたことが検出された場合、OPENへ移行する。
+- 第4節の判定によるトリガーイベントが発生した場合、OPEN開始処理を行う。
 
 ### OPEN
 
 - Wet信号を出力する状態。
 - Open Timeが終了したらLOCKOUTへ移行する。
-- OPEN中に新たなThreshold交差が発生しても、OPEN時間を延長または再開始しない。
+- OPEN中に発生したトリガーイベントはそのサンプルで消費して無視し、OPEN時間を延長または再開始しない。
 
 ### LOCKOUT
 
 - Wet信号を強制的にデジタルゼロにする状態。
-- Lockout Time中は通常のThreshold交差によってOPENへ移行しない。
+- 残りサンプル数が1以上のLockout Time中に発生したトリガーイベントはそのサンプルで消費して無視し、保存または予約しない。
+- 残りサンプル数0を前のサンプルから持ち越した終了判定サンプルだけは、同じサンプルの新しいトリガーイベントを以下のLOCKOUT終了規則に従って扱う。
 
 ### 0秒時の有限な状態遷移
 
@@ -179,6 +231,36 @@ Trigger ModeはAudioProcessorValueTreeStateへ接続し、DAWプロジェクト�
 - RETRIG、Open Time 0秒、Lockout Time 0秒、入力がThreshold以上という組み合わせでも、1サンプル内で無限に状態遷移しない
 - 1サンプル内に新しいOPEN周期を開始できる回数は最大1回とする
 - 上記の場合もクラッシュ、停止、負のカウンター、無限ループを発生させない
+
+### OPEN開始時の処理
+
+ARMEDでトリガーイベントを受けた場合は、次の順序で処理する。
+
+- Open Timeの現在値をサンプル数へ変換し、そのOPEN周期用にラッチする
+- Open Timeが1サンプル以上なら直ちにOPENへ移行し、トリガーを検出した現在のサンプルをOPENの1サンプル目とする
+- Open Timeが0サンプルならOPENのWet信号を1サンプルも出力せず、直ちにLOCKOUTへ移行してLockout Timeの現在値をラッチする
+- Open Timeが0サンプルでLockout Timeが1サンプル以上の場合、トリガーを検出した現在のサンプルをLOCKOUTの1サンプル目として数える
+- Open TimeとLockout Timeが両方0サンプルの場合、LOCKOUT終了判定は次のサンプルまで行わない
+
+### LOCKOUT終了時の処理
+
+LOCKOUT状態かつ残りサンプル数0が前のサンプルから持ち越された場合、そのサンプルで終了判定を1回だけ行う。
+
+SHOTの場合:
+
+- ゲート状態をARMEDへ戻す
+- 検出エンベロープが`triggerThreshold`以上であることだけを理由にOPENしない
+- 同じサンプルで新しく発生した有効なトリガーイベントがある場合だけ、通常のARMED動作としてOPENできる
+- `isTriggerArmed`は検出処理によって管理し、LOCKOUT終了時に強制的に`true`へしない
+
+RETRIGの場合:
+
+- LOCKOUT終了判定時の現在の検出エンベロープが`triggerThreshold`以上なら、`isTriggerArmed`に関係なくOPENを開始する
+- 検出エンベロープが`triggerThreshold`未満ならARMEDへ戻る
+- RETRIGによるOPEN開始も、同じサンプル内では最大1回とする
+- RETRIGによるOPEN開始時もOpen Timeの現在値をラッチする
+- Open Timeが0サンプルの場合も、同一サンプル内で再帰的なLOCKOUT終了判定を行わない
+- RETRIGのLOCKOUT終了判定でOPENを開始した場合、同じサンプルのトリガーイベントによって2回目のOPENを開始しない
 
 ## 8. Thresholdパラメータ
 
@@ -258,14 +340,80 @@ Trigger ModeはAudioProcessorValueTreeStateへ接続し、DAWプロジェクト�
 ## 10. フェード仕様
 
 - Fade InとFade Outは、それぞれ内部固定値2.00 msとする
-- 2.00 msは初期候補ではなく、Draft 0.6時点の確定仕様とする
+- 2.00 msは初期候補ではなく、確定仕様とする
 - フェードカーブはリニアとする
 - Fade InとFade OutはOpen Time全体に含める
-- Open Timeが4.00 ms以上の場合は、先頭2.00 msをFade In、末尾2.00 msをFade Outとする
-- Open Timeが4.00 ms未満の場合は、Open Timeを前半と後半へ可能な限り均等に分け、前半をFade In、後半をFade Outとする
 - Fade InとFade Outを重複させない
 - Open Timeが0サンプルの場合、Wet信号を出力しない
 - Fade InとFade Outはユーザー向けパラメータにしない
+
+固定フェードサンプル数は次の式で求める。
+
+```text
+fixedFadeSamples =
+    llround(0.002 × sampleRate)
+```
+
+OPENの総サンプル数を`N`とする。`N`が`2 × fixedFadeSamples`以上の場合:
+
+```text
+fadeInSamples  = fixedFadeSamples
+fadeOutSamples = fixedFadeSamples
+```
+
+`N`が`2 × fixedFadeSamples`未満の場合は整数除算を使用して次のように求める。
+
+```text
+fadeInSamples  = (N + 1) / 2
+fadeOutSamples = N - fadeInSamples
+```
+
+- `fadeInSamples`と`fadeOutSamples`は重複させない
+- 両者の合計は`N`以下とする
+- 短いOPENが奇数サンプルの場合、Fade In側へ1サンプル多く割り当てる
+- `N`が0の場合は両方0とする
+- 固定2.00 msの丸め後が0サンプルとなる異常に低いsample rateでも、負数、除算エラー、無限ループを起こさない
+
+### ゲート用エンベロープの値
+
+OPEN周期内の0始まりのサンプル位置を`openSampleIndex`とする。
+
+Fade In区間では次の値を使用する。
+
+- `fadeInSamples == 1`の場合、`gateGain`は1.0とする
+- `fadeInSamples > 1`の場合、次の式を使用する
+
+```text
+gateGain =
+    openSampleIndex / (fadeInSamples - 1)
+```
+
+これによりFade Inの最初は0.0、最後は1.0となる。
+
+Fade Out区間の0始まり位置を`fadeOutIndex`とする。
+
+```text
+fadeOutStartIndex = N - fadeOutSamples
+fadeOutIndex = openSampleIndex - fadeOutStartIndex
+```
+
+`openSampleIndex`が0以上`fadeInSamples`未満ならFade In区間、`fadeOutStartIndex`以上`N`未満ならFade Out区間とする。両区間は重複しない。
+
+- `fadeOutSamples == 1`の場合、`gateGain`は0.0とする
+- `fadeOutSamples > 1`の場合、次の式を使用する
+
+```text
+gateGain =
+    1.0 - fadeOutIndex / (fadeOutSamples - 1)
+```
+
+これによりFade Outの最初は1.0、最後は0.0となる。Fade InとFade Out以外のOPEN区間では`gateGain`を1.0とする。
+
+- ARMEDおよびLOCKOUTでは`gateGain`へ正確な0.0を代入し、非常に小さい残留値を保持しない
+- Open Timeが1サンプルの場合、その1サンプルのゲインは1.0とする
+- Open Timeが2サンプルの場合、最初のサンプルは1.0、最後のサンプルは0.0とする
+- OPEN終了後の最初のLOCKOUTサンプルは0.0とする
+- ゲート用エンベロープは前のOPEN周期の値を次の状態へ持ち越さない
 
 ## 11. Trigger Mode
 
@@ -289,17 +437,17 @@ SHOTとRETRIGの既存の状態遷移仕様は変更しない。
 
 ### SHOT
 
-- 入力がThresholdを下から上へ超えた瞬間だけトリガーする
+- 第4節の判定によるトリガーイベントでOPENを開始する
 - OPEN終了後はLOCKOUTへ移行する
-- LOCKOUT終了後も、入力がThreshold以上のままであれば再トリガーしない
-- 一度入力がThreshold未満まで下がり、その後再びThresholdを超えたときに再トリガーする
+- LOCKOUT終了時に検出エンベロープが`triggerThreshold`以上であることだけを理由に再トリガーしない
+- `isTriggerArmed`はLOCKOUT終了時に強制変更せず、検出処理による再アームと新しいトリガーイベントに従う
 
 ### RETRIG
 
-- 入力がThresholdを下から上へ超えた瞬間にOPENする
+- ARMED中は第4節の判定によるトリガーイベントでOPENを開始する
 - OPEN終了後はLOCKOUTへ移行する
-- LOCKOUT終了時点で入力レベルがThreshold以上なら、即座に次のOPENを開始する
-- LOCKOUT終了時点でThreshold未満なら、ARMEDへ戻る
+- LOCKOUT終了時点で検出エンベロープが`triggerThreshold`以上なら、`isTriggerArmed`に関係なく即座に次のOPENを開始する
+- LOCKOUT終了時点で検出エンベロープが`triggerThreshold`未満なら、ARMEDへ戻る
 
 LOCKOUT終了時の遷移判定には、その時点におけるTrigger Modeの現在値を使用する。
 
@@ -319,8 +467,24 @@ Output = Dry × (1.0 - m) + Wet × m
 
 - Dry/Wetが0%なら、状態にかかわらずDry入力を出力する
 - Dry/Wetが100%でARMEDまたはLOCKOUTなら、出力はデジタルゼロになる
-- Dry/Wetには5.00 msのリニア平滑化を使用する
+- Dry/WetにはJUCEのリニアな値平滑化、またはそれと同等のサンプル単位リニアランプを使用する
 - Dry/Wetの5.00 ms平滑化時間は内部固定値で、ユーザー向けパラメータにしない
+- Dry/Wetの0.00～100.00%を0.0～1.0へ変換して使用する
+- `prepareToPlay()`では、その時点のDry/Wetパラメータ値を平滑化値の現在値と目標値の両方へ設定し、0から設定値までの不要なフェードを行わない
+- Dry/Wetが変更された場合、現在の平滑化値から新しい目標値まで5.00 msで直線的に移動する
+- ランプ途中で再度変更された場合、その時点の現在値から新しい目標値へ向けて新しい5.00 msランプを開始する
+
+各サンプルのDry/Wet平滑化値を`m`として、次の式を使用する。
+
+```text
+Output =
+    Dry × (1 - m)
+    + Wet × m
+```
+
+- Wetは入力サンプル×ゲート用エンベロープとする
+- Dryは処理前の同じ入力サンプルとする
+- すべてのチャンネルへ同じ`m`と同じゲート用エンベロープを適用する
 
 ## 13. リアルタイム処理
 
@@ -350,6 +514,36 @@ Output = Dry × (1.0 - m) + Wet × m
 - BPM取得、インジケーター、開発者用パネルのデータは、音声スレッドからUIへ直接渡さない
 - BPM値や状態情報は、ロック不要な方法でUIへ渡す
 - IsDebug = 0の場合、通常ユーザー画面には開発者用パネルを表示しない
+
+### 1サンプル内の処理順序
+
+各サンプルを必ず次の順序で処理する。
+
+1. そのサンプルで必要な現在のパラメータ値を読み取る。
+2. モノラルまたはステレオの検出入力を計算する。
+3. 検出エンベロープを更新する。
+4. ヒステリシスの再アーム判定とトリガー判定を行う。
+5. 前のサンプルからLOCKOUT状態かつ残りサンプル数0で持ち越された場合、LOCKOUT終了判定を1回だけ行う。
+6. ARMED状態でそのサンプルのトリガーイベントがある場合、OPENを開始する。
+7. そのサンプルのゲート用エンベロープ値を計算する。
+8. Dry/Wetクロスフェードを適用して出力する。
+9. そのサンプルに対応する状態残りサンプル数を、0未満にならないよう1だけ減らす。
+10. OPENの残りサンプル数がこの減算によって0になった場合、次のサンプルに備えてLOCKOUTへ移行し、Lockout Timeの現在値をラッチする。
+11. LOCKOUTの残りサンプル数がこの減算によって0になった場合も、そのサンプル内では終了判定を行わず、LOCKOUT状態のまま次のサンプルへ持ち越す。
+
+- 同じサンプル内で状態終了判定を再帰的に繰り返さない
+- 同じサンプル内で新しいOPENを開始できる回数は最大1回とする
+- OPEN開始の判定に使用したサンプルを、OPENの最初のサンプルとして扱う
+- 先読みや入力遅延を追加しない
+
+### 状態カウンターの定義
+
+- `remainingStateSamples`は、現在のサンプルを含め、その状態でこれから処理するサンプル数を表す
+- OPENへ`N`サンプルで入った場合、OPENの最初のサンプルを出力した後に`N`から1減らす
+- 残り1のOPENサンプルを処理した後に0となり、次のサンプルに備えてLOCKOUTへ移行する
+- LOCKOUTへ`M`サンプルで入った場合も、LOCKOUTの各サンプルを処理した後に1減らす
+- LOCKOUTの残りが0になったサンプルでは終了判定を行わず、次のサンプルの処理開始時に1回だけ終了判定する
+- カウンターを負数にせず、0から減算しない
 
 ## 14. パラメータと状態保存
 
@@ -674,7 +868,7 @@ JUCEの利用条件については、配布前の再確認事項として残す�
 - ARMEDとLOCKOUTのWet出力がデジタルゼロ
 - Dry/Wetが単純加算ではなくリニアクロスフェード
 - 2 msフェードがOpen Timeに含まれる
-- Open Timeが4 ms未満でも不正な時間計算をしない
+- `N < 2 × fixedFadeSamples`の場合、整数除算によってFade InとFade Outを重複なく配分する
 - 0秒のOpen TimeとLockout Timeでクラッシュ、無限ループ、停止が起きない
 - processBlock内でリアルタイム非安全な処理を行わない
 - Thresholdが常に小数点以下2桁で表示される
@@ -689,6 +883,9 @@ JUCEの利用条件については、配布前の再確認事項として残す�
 - 持続する低音がThreshold以上でも、波形の各周期を別々のアタックとして誤検出しない
 - 明確に分離した16分音符のシンセベースでは、各ノートのアタックを個別に検出できる
 - Threshold付近の微小な揺れで連続トリガーしない
+- AttackとReleaseが指定式の1次IIR係数で計算され、0.10 msと30.00 msを約63.2%到達の時定数として扱う
+- 再アーム判定をトリガー判定より先に行い、1サンプルのトリガーイベントが最大1回である
+- OPEN中および有効なLOCKOUT期間中のトリガーイベントを次の周期へ保存・予約しない
 - Dry/Wet 100%で、指定したOpen Time分のアタック断片を抽出できる
 - SHOTと長いLockout Timeを組み合わせ、一定区間内の最初のアタックだけを抽出できる
 - 長いLockout Timeによる抽出が、ホスト小節頭への強制同期ではないことを確認できる
@@ -699,13 +896,19 @@ JUCEの利用条件については、配布前の再確認事項として残す�
 - 1秒未満はms、1秒以上はsで表示される
 - 値表示は小数点以下2桁である
 - Fade InとFade Outが固定値2.00 msのリニアフェードとして動作する
-- Open Timeが4.00 ms未満の場合、前半と後半へ可能な限り均等に分けられ、フェードが重複しない
+- 短いOPENが奇数サンプルの場合、Fade In側へ1サンプル多く割り当てられ、フェードが重複しない
 - Open Timeが0秒でもクラッシュや無限ループが起きない
+- Open Timeが1サンプルの場合、その1サンプルのゲートゲインが1.0になる
+- Open Timeが2サンプルの場合、ゲートゲインが順に1.0、0.0になる
 - RETRIG、Open Time 0秒、Lockout Time 0秒、入力がThreshold以上の場合も、1サンプル内で無限に状態遷移しない
+- LOCKOUTの残りが0になったサンプルでは終了判定せず、次のサンプル冒頭で1回だけ判定する
+- 状態カウンターを0から減算せず、負数にしない
 - Open Time、Lockout Time、固定フェード時間が`std::llround`相当で最も近い整数サンプルへ変換される
 - OPEN途中のOpen Time変更は次のOPENから反映される
 - LOCKOUT途中のLockout Time変更は次のLOCKOUTから反映される
 - Dry/Wet変更に5.00 msのリニア平滑化が適用される
+- `prepareToPlay()`直後は現在のDry/Wet値から開始し、0からの不要なランプを行わない
+- Dry/Wetランプ途中の変更では、その時点の現在値から新しい5.00 msランプを開始する
 - sample rate変更に伴う`prepareToPlay()`で一時的DSP状態がARMEDへ初期化される
 - 停止、再開、シーク、ループジャンプだけを理由に状態がリセットされない
 - OPEN中に中央インジケーターが黄色く点灯する

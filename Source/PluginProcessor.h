@@ -1,5 +1,8 @@
 #pragma once
 
+#include <atomic>
+#include <cstdint>
+
 #include <juce_audio_processors/juce_audio_processors.h>
 
 class TimeGateAudioProcessor final : public juce::AudioProcessor
@@ -34,7 +37,40 @@ public:
     void setStateInformation (const void* data, int sizeInBytes) override;
 
 private:
+    enum class GateState
+    {
+        armed,
+        open,
+        lockout
+    };
+
+    void resetDspState() noexcept;
+    float updateDetectionEnvelope (float detectionInput) noexcept;
+    bool detectThresholdTrigger (float triggerThreshold, float rearmThreshold) noexcept;
+    std::uint64_t secondsToSamples (float seconds) const noexcept;
+    void startOpenCycle (float openTimeSeconds, float lockoutTimeSeconds) noexcept;
+    void updateGateEnvelope() noexcept;
+
     juce::AudioProcessorValueTreeState parameters;
+    std::atomic<float>* thresholdParameter { nullptr };
+    std::atomic<float>* openTimeParameter { nullptr };
+    std::atomic<float>* lockoutTimeParameter { nullptr };
+    std::atomic<float>* dryWetParameter { nullptr };
+    std::atomic<float>* triggerModeParameter { nullptr };
+    juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> dryWetSmoothed { 1.0f };
+    GateState gateState { GateState::armed };
+    double currentSampleRate { 44100.0 };
+    std::uint64_t remainingStateSamples { 0 };
+    float attackCoefficient { 1.0f };
+    float releaseCoefficient { 1.0f };
+    float detectionEnvelope { 0.0f };
+    float gateEnvelope { 0.0f };
+    std::uint64_t fixedFadeSamples { 0 };
+    std::uint64_t openCycleSamples { 0 };
+    std::uint64_t openSampleIndex { 0 };
+    std::uint64_t fadeInSamples { 0 };
+    std::uint64_t fadeOutSamples { 0 };
+    bool isTriggerArmed { true };
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (TimeGateAudioProcessor)
 };
