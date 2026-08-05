@@ -47,8 +47,8 @@ private:
     juce::Component contentComponent;
 
     SafeTextSlider thresholdSlider { SafeTextSlider::ParameterType::threshold };
-    juce::Slider openTimeSlider;
-    juce::Slider lockoutTimeSlider;
+    SafeTextSlider openTimeSlider { SafeTextSlider::ParameterType::time };
+    SafeTextSlider lockoutTimeSlider { SafeTextSlider::ParameterType::time };
     juce::Slider dryWetSlider;
     juce::ComboBox triggerModeComboBox;
 

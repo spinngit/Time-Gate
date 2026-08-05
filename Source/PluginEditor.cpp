@@ -106,8 +106,8 @@ TimeGateAudioProcessorEditor::TimeGateAudioProcessorEditor (TimeGateAudioProcess
     contentComponent.setBounds (0, 0, referenceWidth, referenceHeight);
 
     configureSlider (thresholdSlider, state, thresholdParameterId, true);
-    configureSlider (openTimeSlider, state, openTimeParameterId, false);
-    configureSlider (lockoutTimeSlider, state, lockoutTimeParameterId, false);
+    configureSlider (openTimeSlider, state, openTimeParameterId, true);
+    configureSlider (lockoutTimeSlider, state, lockoutTimeParameterId, true);
     configureSlider (dryWetSlider, state, dryWetParameterId, false);
 
     contentComponent.addAndMakeVisible (thresholdSlider);
