@@ -1,26 +1,149 @@
 #include "PluginEditor.h"
 
-TimeGateAudioProcessorEditor::TimeGateAudioProcessorEditor (TimeGateAudioProcessor& processor)
-    : AudioProcessorEditor (&processor)
+namespace
 {
-    // Temporary editor used only to verify that the VST3 can be opened by a host.
-    setResizable (false, false);
-    setSize (400, 200);
+constexpr auto referenceWidth = 960;
+constexpr auto referenceHeight = 540;
+constexpr auto minimumWidth = 640;
+constexpr auto minimumHeight = 360;
+constexpr auto maximumWidth = 1920;
+constexpr auto maximumHeight = 1080;
+constexpr auto textBoxWidth = 113;
+constexpr auto textBoxHeight = 30;
+
+constexpr auto thresholdParameterId = "threshold";
+constexpr auto openTimeParameterId = "openTime";
+constexpr auto lockoutTimeParameterId = "lockoutTime";
+constexpr auto dryWetParameterId = "dryWet";
+constexpr auto triggerModeParameterId = "triggerMode";
+
+void configureSlider (juce::Slider& slider,
+                      juce::AudioProcessorValueTreeState& state,
+                      const juce::String& parameterId)
+{
+    slider.setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
+    slider.setTextBoxStyle (juce::Slider::TextBoxAbove,
+                            true,
+                            textBoxWidth,
+                            textBoxHeight);
+    slider.setTextBoxIsEditable (false);
+
+    if (const auto* parameter = state.getParameter (parameterId))
+    {
+        const auto& range = parameter->getNormalisableRange();
+        slider.setRange (static_cast<double> (range.start),
+                         static_cast<double> (range.end),
+                         static_cast<double> (range.interval));
+        slider.setSkewFactor (static_cast<double> (range.skew), range.symmetricSkew);
+    }
+    else
+    {
+        jassertfalse;
+    }
+}
+
+void configureLabel (juce::Label& label, const juce::String& text)
+{
+    label.setText (text, juce::dontSendNotification);
+    label.setEditable (false, false, false);
+    label.setJustificationType (juce::Justification::centred);
+    label.setInterceptsMouseClicks (false, false);
+    label.setWantsKeyboardFocus (false);
+}
+}
+
+TimeGateAudioProcessorEditor::OpenIndicatorComponent::OpenIndicatorComponent()
+{
+    setInterceptsMouseClicks (false, false);
+    setWantsKeyboardFocus (false);
+}
+
+void TimeGateAudioProcessorEditor::OpenIndicatorComponent::paint (juce::Graphics& graphics)
+{
+    const auto bounds = getLocalBounds().toFloat();
+    graphics.setColour (juce::Colour::fromRGB (45, 45, 45));
+    graphics.fillRect (bounds);
+    graphics.setColour (juce::Colour::fromRGB (85, 85, 85));
+    graphics.drawRect (bounds, 1.0f);
+}
+
+TimeGateAudioProcessorEditor::TimeGateAudioProcessorEditor (TimeGateAudioProcessor& processorToUse)
+    : AudioProcessorEditor (&processorToUse),
+      processor (processorToUse)
+{
+    auto& state = processor.getValueTreeState();
+
+    addAndMakeVisible (contentComponent);
+    contentComponent.setBounds (0, 0, referenceWidth, referenceHeight);
+
+    configureSlider (thresholdSlider, state, thresholdParameterId);
+    configureSlider (openTimeSlider, state, openTimeParameterId);
+    configureSlider (lockoutTimeSlider, state, lockoutTimeParameterId);
+    configureSlider (dryWetSlider, state, dryWetParameterId);
+
+    contentComponent.addAndMakeVisible (thresholdSlider);
+    contentComponent.addAndMakeVisible (openTimeSlider);
+    contentComponent.addAndMakeVisible (lockoutTimeSlider);
+    contentComponent.addAndMakeVisible (dryWetSlider);
+
+    triggerModeComboBox.addItem ("SHOT", 1);
+    triggerModeComboBox.addItem ("RETRIG", 2);
+    contentComponent.addAndMakeVisible (triggerModeComboBox);
+
+    configureLabel (thresholdLabel, "Threshold");
+    configureLabel (openTimeLabel, "Open Time");
+    configureLabel (lockoutTimeLabel, "Lockout Time");
+    configureLabel (dryWetLabel, "Dry/Wet");
+    configureLabel (triggerModeLabel, "Trigger Mode");
+
+    contentComponent.addAndMakeVisible (thresholdLabel);
+    contentComponent.addAndMakeVisible (openTimeLabel);
+    contentComponent.addAndMakeVisible (lockoutTimeLabel);
+    contentComponent.addAndMakeVisible (dryWetLabel);
+    contentComponent.addAndMakeVisible (triggerModeLabel);
+    contentComponent.addAndMakeVisible (openIndicator);
+
+    thresholdSlider.setBounds (95, 222, 113, 138);
+    thresholdLabel.setBounds (76, 369, 150, 24);
+    openIndicator.setBounds (301, 119, 208, 208);
+    triggerModeComboBox.setBounds (305, 376, 199, 29);
+    triggerModeLabel.setBounds (305, 418, 199, 24);
+    openTimeSlider.setBounds (604, 115, 113, 137);
+    openTimeLabel.setBounds (594, 258, 134, 24);
+    lockoutTimeSlider.setBounds (605, 292, 113, 136);
+    lockoutTimeLabel.setBounds (583, 438, 156, 24);
+    dryWetSlider.setBounds (783, 219, 113, 143);
+    dryWetLabel.setBounds (773, 369, 130, 24);
+
+    thresholdAttachment = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (
+        state, thresholdParameterId, thresholdSlider);
+    openTimeAttachment = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (
+        state, openTimeParameterId, openTimeSlider);
+    lockoutTimeAttachment = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (
+        state, lockoutTimeParameterId, lockoutTimeSlider);
+    dryWetAttachment = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (
+        state, dryWetParameterId, dryWetSlider);
+    triggerModeAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment> (
+        state, triggerModeParameterId, triggerModeComboBox);
+
+    setResizable (true, true);
+    setResizeLimits (minimumWidth, minimumHeight, maximumWidth, maximumHeight);
+
+    if (auto* boundsConstrainer = getConstrainer())
+        boundsConstrainer->setFixedAspectRatio (static_cast<double> (referenceWidth)
+                                               / static_cast<double> (referenceHeight));
+
+    setSize (referenceWidth, referenceHeight);
 }
 
 void TimeGateAudioProcessorEditor::paint (juce::Graphics& graphics)
 {
     graphics.fillAll (juce::Colour::fromRGB (38, 38, 38));
-
-    graphics.setColour (juce::Colours::white);
-    graphics.setFont (28.0f);
-    graphics.drawText ("Time Gate", 0, 62, getWidth(), 38, juce::Justification::centred);
-
-    graphics.setColour (juce::Colours::lightgrey);
-    graphics.setFont (15.0f);
-    graphics.drawText ("VST3 shell 0.1.0", 0, 104, getWidth(), 24, juce::Justification::centred);
 }
 
 void TimeGateAudioProcessorEditor::resized()
 {
+    const auto scale = static_cast<float> (getWidth())
+        / static_cast<float> (referenceWidth);
+    contentComponent.setTransform (juce::AffineTransform::scale (scale));
 }
