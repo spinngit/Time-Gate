@@ -1,10 +1,14 @@
 # Time Gate Plugin Specification
 
-- 文書状態: Draft 0.4
+- 文書状態: Draft 0.5
 - プラグイン名: Time Gate
 - 対象: Windows x64 / VST3 / Ableton Live
 - 実装技術: C++ / JUCE / CMake
 - この文書が実装仕様の正本であること
+
+## 変更履歴
+
+- Draft 0.5: APVTSのルート状態名、5パラメータのJUCE型・範囲・interval・正規化・表示入力変換、およびホスト状態の保存復元方式を確定
 
 ## 1. 概要
 
@@ -117,20 +121,35 @@ Trigger ModeはAudioProcessorValueTreeStateへ接続し、DAWプロジェクト�
 
 ## 6. パラメータ仕様
 
-以下を表として記載する。
+以下を正式なパラメータ定義とする。
 
-| パラメータ | パラメータID | 範囲 | 初期値 | 備考 |
-| --- | --- | --- | --- | --- |
-| Threshold | threshold | -60.00～0.00 dB | -18.00 dB |  |
-| Open Time | openTime | 0.00～4.00秒 | 0.50秒 |  |
-| Lockout Time | lockoutTime | 0.00～4.00秒 | 0.50秒 |  |
-| Dry/Wet | dryWet | 0～100% | 100% | リニアクロスフェード |
-| Trigger Mode | triggerMode | SHOT / RETRIG | SHOT |  |
+| 表示名 | パラメータID | JUCE型 | 範囲 | 初期値 | interval | 正規化マッピング |
+| --- | --- | --- | --- | --- | --- | --- |
+| Threshold | threshold | `juce::AudioParameterFloat` | -60.00～0.00 dB | -18.00 dB | 0.01 | 正規化値0.5 = -10.00 dB |
+| Open Time | openTime | `juce::AudioParameterFloat` | 0.0～4.0秒 | 0.5秒 | 0.0001秒 | 正規化値0.5 = 0.50秒 |
+| Lockout Time | lockoutTime | `juce::AudioParameterFloat` | 0.0～4.0秒 | 0.5秒 | 0.0001秒 | Open Timeと同一 |
+| Dry/Wet | dryWet | `juce::AudioParameterFloat` | 0.00～100.00% | 100.00% | 0.01 | リニア |
+| Trigger Mode | triggerMode | `juce::AudioParameterChoice` | SHOT / RETRIG | SHOT | 該当なし | SHOT = 0、RETRIG = 1 |
 
 上表の`threshold`、`openTime`、`lockoutTime`、`dryWet`、`triggerMode`を正式なパラメータIDとする。
 
 - 表示名はユーザーへ表示する名称、パラメータIDは内部でパラメータを一意に識別する文字列であり、両者を混同しない
 - 一度公開したパラメータIDは、ホストオートメーションおよび既存のDAWプロジェクトとの互換性に影響するため、不用意に変更しない
+- 5パラメータすべての`juce::ParameterID`のversion hintは`1`とする
+- パラメータIDの文字列は上表の確定値から変更しない
+
+### Dry/Wetパラメータ
+
+- 表示名は`Dry/Wet`とする
+- パラメータIDは`dryWet`とする
+- JUCE型は`juce::AudioParameterFloat`とする
+- 最小値は0.00、最大値は100.00、初期値は100.00、intervalは0.01とする
+- パラメータの正規化マッピングはリニアとする
+- 表示は小数点以下2桁とし、数値と`%`の間に半角スペースを入れる
+- 数値のみ、または`%`付きの入力を受け付ける
+- 単位なし入力はパーセント値として解釈する
+- 入力結果は0.00～100.00の範囲内へ制限する
+- パラメータ正規化のリニア性と、将来の音声クロスフェード方式は別の仕様として扱う
 
 ## 7. 状態仕様
 
@@ -152,8 +171,14 @@ Trigger ModeはAudioProcessorValueTreeStateへ接続し、DAWプロジェクト�
 
 ## 8. Thresholdパラメータ
 
+- 表示名: `Threshold`
+- パラメータID: `threshold`
+- JUCE型: `juce::AudioParameterFloat`
 - 範囲: -60.00～0.00 dB
 - 初期値: -18.00 dB
+- interval: 0.01
+- `juce::NormalisableRange<float>`を使用する
+- 正規化値0.5が-10.00 dBに対応するよう、`setSkewForCentre(-10.0f)`相当のマッピングを使用する
 - 表示は常に小数点以下2桁とする
 - 表示例: -17.35 dB
 - 数値とdBの間には半角スペースを入れる
@@ -161,57 +186,52 @@ Trigger ModeはAudioProcessorValueTreeStateへ接続し、DAWプロジェクト�
 - 通常UIからの直接入力に対応する
 - ノブ付近の値表示を編集可能にする
 - `-17.35`のような数値だけの入力を受け付ける
-- `-17.35 dB`のような単位付き入力も受け付ける
+- `-17.35 dB`のような単位付き入力も受け付け、`dB`の大文字小文字を区別しない
+- 単位なし入力はdB値として解釈する
 - 直接入力の精度は0.01 dBとする
 - 入力した値を小数点以下1桁へ丸めない
 - 範囲外の値は-60.00～0.00 dBへ制限する
 - 数値として解釈できない入力では直前の有効値へ戻す
 - 内部値は十分な精度の浮動小数点で保持する
-- DAWオートメーションでは連続値として扱う
-
-Thresholdノブの操作感は非線形とする。
-
-- -10.00～0.00 dBに最も広いノブ操作範囲を割り当てる
-- -30.00～-10.00 dBは標準的な感度とする
-- -60.00～-30.00 dBは比較的短い操作距離で移動できるようにする
-- dB自体が対数表現であることと、ノブの操作マッピングは別の問題として扱う
-- 純粋な対数関数へ固定しない
-- 滑らかな区分マッピングを第一候補とする
-- 区分境界で操作感に段差が出ないようにする
+- DAWオートメーション対象とし、実値はintervalの0.01 dB刻みへ制限する
 - 0.00 dBと-60.00 dBへ正確に到達できること
-- 直接数値入力はノブの非線形マッピングに影響されない
-- 正確な境界、各領域への配分、補間方式は開発者用パネルで調整後に確定する
-
-以下は初期候補であり、確定値ではないと明記する。
-
-- -60～-30 dB: ノブ可動域の約25%
-- -30～-10 dB: ノブ可動域の約35%
-- -10～0 dB: ノブ可動域の約40%
+- 直接数値入力は正規化マッピングに影響されない
 
 ## 9. Open TimeとLockout Time
 
-- 範囲: 0.00～4.00秒
-- 初期値: 0.50秒
-- ノブ位置から時間値への変換は単純なリニアマッピングにしない
-- アタック抽出で重要になる10～100 ms付近を細かく操作できる非線形マッピングを使用する
-- 10 ms、20 ms、30 ms、50 msなどを実用的な操作距離で設定できること
-- 数百msから4秒までの長い時間も設定できること
+### Open Time
+
+- 表示名: `Open Time`
+- パラメータID: `openTime`
+- JUCE型: `juce::AudioParameterFloat`
+- 内部単位: 秒
+- 最小値: 0.0
+- 最大値: 4.0
+- 初期値: 0.5
+- interval: 0.0001秒
+- `juce::NormalisableRange<float>`を使用する
+- 正規化値0.5が0.50秒に対応するよう、`setSkewForCentre(0.5f)`相当のマッピングを使用する
 - 0秒と4秒の両端へ正確に到達できること
-- Open TimeとLockout Timeには同じ基本マッピングを使用する
-- 正確なマッピングは開発者用パネルで調整して決定する
+
+### Lockout Time
+
+- 表示名: `Lockout Time`
+- パラメータID: `lockoutTime`
+- JUCE型: `juce::AudioParameterFloat`
+- 内部単位、範囲、初期値、interval、非線形マッピング、表示変換、入力変換はOpen Timeと同一とする
 
 通常UIからの直接入力に対応する。
 
 - Open Timeの値表示を編集可能にする
 - Lockout Timeの値表示を編集可能にする
-- msまたはsの単位を伴う時間値を入力できるようにする
-- 単位を省略した場合の解釈ルールは、実装前に確定する未決事項とする
+- msまたはsの単位を伴う時間値を入力できるようにし、単位の大文字小文字を区別しない
+- 単位なし入力は秒として解釈する
 - 不正な文字列では直前の有効値へ戻す
 - 範囲外の値は0～4秒へ制限する
 
 表示仕様は以下とする。
 
-- 1秒未満はミリ秒表示とする
+- 1秒未満は内部の秒値をミリ秒へ変換して表示する
 - ミリ秒表示は小数点以下2桁とする
 - 1秒以上は秒表示とする
 - 秒表示は小数点以下2桁とする
@@ -223,15 +243,6 @@ Thresholdノブの操作感は非線形とする。
 - 500.00 ms
 - 1.00 s
 - 2.50 s
-
-以下を未決事項として残す。
-
-- 正確な非線形カーブ
-- skew factorを使うか、区分マッピングを使うか
-- 区分境界
-- 各領域へ割り当てるノブ可動域
-- 時間値の入力・表示における正確な丸め規則
-- 単位を省略して直接入力した場合の解釈
 
 ## 10. フェード仕様
 
@@ -256,8 +267,15 @@ Thresholdノブの操作感は非線形とする。
 
 Trigger ModeのUI形式をプルダウン方式とする。
 
-- 選択肢はSHOTとRETRIGの2つだけとする
+- 表示名は`Trigger Mode`とする
+- パラメータIDは`triggerMode`とする
+- JUCE型は`juce::AudioParameterChoice`とする
+- 選択肢は次の順番とする
+  1. `SHOT`
+  2. `RETRIG`
 - 初期値はSHOT
+- 内部インデックスはSHOTを0、RETRIGを1とする
+- 表示文字列は選択肢名をそのまま使用する
 - 現在の選択値をプルダウン内に表示する
 - AudioProcessorValueTreeStateへ接続する
 - DAWプロジェクト保存と再読み込みで復元する
@@ -314,12 +332,21 @@ Output = Dry × (1.0 - m) + Wet × m
 
 ## 14. パラメータと状態保存
 
-- AudioProcessorValueTreeStateを使用する
-- DAWのプロジェクト保存と再読み込みで5つのプラグインパラメータを復元する
+- パラメータ管理には`juce::AudioProcessorValueTreeState`を使用する
+- APVTSのルート状態名は`TimeGateParameters`とする
+- ホストへ公開する5つのプラグインパラメータをAPVTSで管理する
+- `getStateInformation()`ではAPVTSの`copyState()`から`ValueTree`を取得し、XMLへ変換して出力バイナリへ保存する
+- `setStateInformation()`では入力バイナリからXMLを復元する
+- 復元したXMLが有効で、ルート要素がAPVTSのルート状態名`TimeGateParameters`と一致する場合だけAPVTSの`replaceState()`で状態を置き換える
+- 不正なデータ、またはルート名が異なるデータではAPVTSの状態を変更しない
+- DAWのプロジェクト保存と再読み込みで5つの公開パラメータを復元する
 - 一時的なARMED、OPEN、LOCKOUT状態はDAW保存対象にしない
 - 再生開始時またはプラグイン初期化時は安全な状態から開始する
 - 初期状態はARMEDとする
 - 音価参照表示、IsDebug、開発者用調整値は保存対象にしない
+- このホスト状態保存と復元はパラメータ基盤の実装範囲に含める
+- ホスト状態保存はユーザーが名前を付けて管理するプリセット機能とは別の機能とする
+- ユーザー向けプリセット機能は今回実装しない
 
 ## 15. 実装順序
 
@@ -372,7 +399,7 @@ UIラベルは以下の表記へ統一する。
 
 Dry/Wetの表示例:
 
-- 50 %
+- 50.00 %
 
 UIウィンドウの正確なピクセルサイズは未決事項とする。
 
@@ -494,20 +521,50 @@ Open TimeとLockout Timeの下部に、両ノブで共有するテンポ参照�
 
 開発者用パネルでは、以下を調整できるようにする。
 
-### Threshold Mapping:
+Draft 0.5で確定したAPVTSの`NormalisableRange`と正規化マッピングは固定する。以下のThreshold UI MappingとTime UI Mappingは、将来実装する通常UI固有の操作マッピングだけを指し、APVTSの正規化マッピングを変更しない。
+
+### Threshold UI Mapping:
+
+将来の通常UIにおけるThresholdノブの操作感は非線形とする。これはAPVTSの正規化マッピングとは別のUI操作仕様である。
+
+- -10.00～0.00 dBに最も広いノブ操作範囲を割り当てる
+- -30.00～-10.00 dBは標準的な感度とする
+- -60.00～-30.00 dBは比較的短い操作距離で移動できるようにする
+- dB自体が対数表現であることと、通常UIの操作マッピングは別の問題として扱う
+- 純粋な対数関数へ固定しない
+- 滑らかな区分マッピングを第一候補とする
+- 区分境界で操作感に段差が出ないようにする
+- 直接数値入力はThreshold UI Mappingに影響されない
+
+開発者用パネルでは以下を調整する。
 
 - 区分境界
 - 各dB領域へ割り当てるノブ可動域の比率
 - 境界部分の補間方法または滑らかさ
 
-### Time Mapping:
+以下は初期候補であり、確定値ではない。
+
+- -60～-30 dB: ノブ可動域の約25%
+- -30～-10 dB: ノブ可動域の約35%
+- -10～0 dB: ノブ可動域の約40%
+
+### Time UI Mapping:
+
+将来の通常UIでは、ノブ位置から時間値への操作マッピングを単純なリニアにしない。これはAPVTSの正規化マッピングとは別のUI操作仕様である。
+
+- アタック抽出で重要になる10～100 ms付近を細かく操作できること
+- 10 ms、20 ms、30 ms、50 msなどを実用的な操作距離で設定できること
+- 数百msから4秒までの長い時間も設定できること
+- Open TimeとLockout Timeには原則として同じTime UI Mappingを使用する
+- 直接数値入力はTime UI Mappingに影響されない
+
+開発者用パネルでは以下を調整する。
 
 - Open TimeとLockout Timeに使用する非線形マッピング
 - 短時間領域の境界
 - 中時間領域の境界
 - 各時間領域へ割り当てるノブ可動域
 - skew値またはカーブ指数を採用する場合はその値
-- Open TimeとLockout Timeには原則として同じTime Mappingを使用する
 
 ### Fade:
 
@@ -540,7 +597,7 @@ Copy Settingsの仕様:
 - 現在の全調整値をプレーンテキストとしてクリップボードへコピーする
 - 小数点にはピリオドを使用する
 - 項目名が安定した機械的に読みやすい形式とする
-- Threshold Mapping、Time Mapping、Fade In、Fade Outの全値を含める
+- Threshold UI Mapping、Time UI Mapping、Fade In、Fade Outの全値を含める
 - コピーしたテキストをChatGPTへ貼り、最終値を仕様書および固定コードへ正確に転記できること
 - スクリーンショットがなくても、Copy Settingsの結果だけで全調整値を確認できること
 
@@ -551,6 +608,7 @@ Copy Settingsの仕様:
 - 通常ユーザーの保存状態を汚さない
 - パラメータIDを変更しない
 - ホストから見えるパラメータ範囲を変更しない
+- APVTSの`NormalisableRange`、interval、正規化マッピングを変更しない
 - 開発中に調整するのは、主として通常UIのノブ位置・操作距離と実値の対応である
 - 登録済みAudioProcessorValueTreeStateのパラメータ構造を動的に作り直さない
 - マッピング確定後も、IsDebugを1にすれば再調整可能とする
@@ -704,13 +762,14 @@ Manufacturer CodeとPlugin Codeは大文字・小文字を含めて、上記の4
 - 検出用エンベロープのRelease時間
 - ヒステリシス幅
 - ステレオ時の検出レベル統合方法
-- Thresholdの正確な区分境界
-- Threshold各領域への正確なノブ可動域配分
-- Threshold区分境界の正確な補間方法
-- Open Time／Lockout Timeの正確な非線形カーブ
-- Open Time／Lockout Timeの区分境界
-- Open Time／Lockout Time各領域への正確なノブ可動域配分
-- 時間の直接入力で単位を省略した場合の解釈
+- 通常UIにおけるThreshold操作マッピングの正確な区分境界
+- 通常UIにおけるThreshold各領域への正確なノブ可動域配分
+- 通常UIにおけるThreshold区分境界の正確な補間方法
+- 通常UIにおけるOpen Time／Lockout Timeの正確な非線形カーブ
+- 通常UIにおけるOpen Time／Lockout Time操作マッピングの区分境界
+- 通常UIにおけるOpen Time／Lockout Time各領域への正確なノブ可動域配分
+- 通常UIの時間操作マッピングでskew factorまたは区分マッピングのどちらを使用するか
+- 時間値の入力・表示における正確な丸め規則
 - Fade Inの最終固定値
 - Fade Outの最終固定値
 - パラメータ値をサンプル数へ変換するときの正確な丸め規則
