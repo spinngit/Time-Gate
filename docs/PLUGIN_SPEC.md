@@ -1,6 +1,6 @@
 # Time Gate Plugin Specification
 
-- 文書状態: Draft 0.3
+- 文書状態: Draft 0.4
 - プラグイン名: Time Gate
 - 対象: Windows x64 / VST3 / Ableton Live
 - 実装技術: C++ / JUCE / CMake
@@ -119,7 +119,7 @@ Trigger ModeはAudioProcessorValueTreeStateへ接続し、DAWプロジェクト�
 
 以下を表として記載する。
 
-| パラメータ | パラメータID候補 | 範囲 | 初期値 | 備考 |
+| パラメータ | パラメータID | 範囲 | 初期値 | 備考 |
 | --- | --- | --- | --- | --- |
 | Threshold | threshold | -60.00～0.00 dB | -18.00 dB |  |
 | Open Time | openTime | 0.00～4.00秒 | 0.50秒 |  |
@@ -127,7 +127,10 @@ Trigger ModeはAudioProcessorValueTreeStateへ接続し、DAWプロジェクト�
 | Dry/Wet | dryWet | 0～100% | 100% | リニアクロスフェード |
 | Trigger Mode | triggerMode | SHOT / RETRIG | SHOT |  |
 
-パラメータIDは、正式実装前に確定し、以後は不用意に変更しないこととする。
+上表の`threshold`、`openTime`、`lockoutTime`、`dryWet`、`triggerMode`を正式なパラメータIDとする。
+
+- 表示名はユーザーへ表示する名称、パラメータIDは内部でパラメータを一意に識別する文字列であり、両者を混同しない
+- 一度公開したパラメータIDは、ホストオートメーションおよび既存のDAWプロジェクトとの互換性に影響するため、不用意に変更しない
 
 ## 7. 状態仕様
 
