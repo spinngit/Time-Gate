@@ -14,6 +14,25 @@ public:
     void resized() override;
 
 private:
+    class SafeTextSlider final : public juce::Slider
+    {
+    public:
+        enum class ParameterType
+        {
+            threshold,
+            time,
+            dryWet
+        };
+
+        explicit SafeTextSlider (ParameterType parameterTypeToUse);
+        double getValueFromText (const juce::String& text) override;
+
+    private:
+        ParameterType parameterType;
+
+        JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (SafeTextSlider)
+    };
+
     class OpenIndicatorComponent final : public juce::Component
     {
     public:
@@ -27,7 +46,7 @@ private:
     TimeGateAudioProcessor& processor;
     juce::Component contentComponent;
 
-    juce::Slider thresholdSlider;
+    SafeTextSlider thresholdSlider { SafeTextSlider::ParameterType::threshold };
     juce::Slider openTimeSlider;
     juce::Slider lockoutTimeSlider;
     juce::Slider dryWetSlider;

@@ -23,6 +23,8 @@ juce_add_plugin(TimeGate
 
 target_sources(TimeGate
     PRIVATE
+        Source/ParameterTextParser.cpp
+        Source/ParameterTextParser.h
         Source/PluginEditor.cpp
         Source/PluginEditor.h
         Source/PluginProcessor.cpp

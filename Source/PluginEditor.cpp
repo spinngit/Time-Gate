@@ -1,4 +1,5 @@
 #include "PluginEditor.h"
+#include "ParameterTextParser.h"
 
 namespace
 {
@@ -19,14 +20,15 @@ constexpr auto triggerModeParameterId = "triggerMode";
 
 void configureSlider (juce::Slider& slider,
                       juce::AudioProcessorValueTreeState& state,
-                      const juce::String& parameterId)
+                      const juce::String& parameterId,
+                      bool isTextBoxEditable)
 {
     slider.setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
     slider.setTextBoxStyle (juce::Slider::TextBoxAbove,
-                            true,
+                            ! isTextBoxEditable,
                             textBoxWidth,
                             textBoxHeight);
-    slider.setTextBoxIsEditable (false);
+    slider.setTextBoxIsEditable (isTextBoxEditable);
 
     if (const auto* parameter = state.getParameter (parameterId))
     {
@@ -50,6 +52,33 @@ void configureLabel (juce::Label& label, const juce::String& text)
     label.setInterceptsMouseClicks (false, false);
     label.setWantsKeyboardFocus (false);
 }
+}
+
+TimeGateAudioProcessorEditor::SafeTextSlider::SafeTextSlider (ParameterType parameterTypeToUse)
+    : parameterType (parameterTypeToUse)
+{
+}
+
+double TimeGateAudioProcessorEditor::SafeTextSlider::getValueFromText (const juce::String& text)
+{
+    std::optional<double> parsedValue;
+
+    switch (parameterType)
+    {
+        case ParameterType::threshold:
+            parsedValue = timeGate::parameterText::parseThreshold (text);
+            break;
+
+        case ParameterType::time:
+            parsedValue = timeGate::parameterText::parseTime (text);
+            break;
+
+        case ParameterType::dryWet:
+            parsedValue = timeGate::parameterText::parseDryWet (text);
+            break;
+    }
+
+    return parsedValue.value_or (getValue());
 }
 
 TimeGateAudioProcessorEditor::OpenIndicatorComponent::OpenIndicatorComponent()
@@ -76,10 +105,10 @@ TimeGateAudioProcessorEditor::TimeGateAudioProcessorEditor (TimeGateAudioProcess
     addAndMakeVisible (contentComponent);
     contentComponent.setBounds (0, 0, referenceWidth, referenceHeight);
 
-    configureSlider (thresholdSlider, state, thresholdParameterId);
-    configureSlider (openTimeSlider, state, openTimeParameterId);
-    configureSlider (lockoutTimeSlider, state, lockoutTimeParameterId);
-    configureSlider (dryWetSlider, state, dryWetParameterId);
+    configureSlider (thresholdSlider, state, thresholdParameterId, true);
+    configureSlider (openTimeSlider, state, openTimeParameterId, false);
+    configureSlider (lockoutTimeSlider, state, lockoutTimeParameterId, false);
+    configureSlider (dryWetSlider, state, dryWetParameterId, false);
 
     contentComponent.addAndMakeVisible (thresholdSlider);
     contentComponent.addAndMakeVisible (openTimeSlider);
