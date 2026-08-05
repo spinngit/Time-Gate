@@ -137,6 +137,9 @@ std::optional<double> parseTime (const juce::String& text)
 
 std::optional<double> parseDryWet (const juce::String& text)
 {
+    if (text.containsChar ('.'))
+        return std::nullopt;
+
     const auto parsed = parseInput (text);
 
     if (! parsed.has_value() || (! parsed->unit.empty() && parsed->unit != "%"))

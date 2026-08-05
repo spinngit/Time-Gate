@@ -62,7 +62,7 @@ float parseTime (const juce::String& text)
 
 juce::String formatDryWet (float value, int)
 {
-    return juce::String (value, 2) + " %";
+    return juce::String (value, 0) + " %";
 }
 
 float parseDryWet (const juce::String& text)
@@ -121,7 +121,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout()
     layout.add (std::make_unique<juce::AudioParameterFloat> (
         juce::ParameterID { dryWetParameterId, parameterVersionHint },
         "Dry/Wet",
-        juce::NormalisableRange<float> { 0.0f, 100.0f, 0.01f },
+        juce::NormalisableRange<float> { 0.0f, 100.0f, 1.0f },
         100.0f,
         dryWetAttributes));
 

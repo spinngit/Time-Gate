@@ -49,7 +49,7 @@ private:
     SafeTextSlider thresholdSlider { SafeTextSlider::ParameterType::threshold };
     SafeTextSlider openTimeSlider { SafeTextSlider::ParameterType::time };
     SafeTextSlider lockoutTimeSlider { SafeTextSlider::ParameterType::time };
-    juce::Slider dryWetSlider;
+    SafeTextSlider dryWetSlider { SafeTextSlider::ParameterType::dryWet };
     juce::ComboBox triggerModeComboBox;
 
     juce::Label thresholdLabel;
