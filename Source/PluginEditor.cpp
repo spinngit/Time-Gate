@@ -45,9 +45,13 @@ void configureSlider (juce::Slider& slider,
     }
 }
 
-void configureLabel (juce::Label& label, const juce::String& text)
+void configureLabel (juce::Label& label,
+                     const juce::String& text,
+                     juce::Colour textColour)
 {
     label.setText (text, juce::dontSendNotification);
+    label.setFont (label.getFont().withHeight (15.0f));
+    label.setColour (juce::Label::textColourId, textColour);
     label.setEditable (false, false, false);
     label.setJustificationType (juce::Justification::centred);
     label.setInterceptsMouseClicks (false, false);
@@ -136,11 +140,11 @@ TimeGateAudioProcessorEditor::TimeGateAudioProcessorEditor (TimeGateAudioProcess
     triggerModeComboBox.addItem ("RETRIG", 2);
     contentComponent.addAndMakeVisible (triggerModeComboBox);
 
-    configureLabel (thresholdLabel, "Threshold");
-    configureLabel (openTimeLabel, "Open Time");
-    configureLabel (lockoutTimeLabel, "Lockout Time");
-    configureLabel (dryWetLabel, "Dry/Wet");
-    configureLabel (triggerModeLabel, "Trigger Mode");
+    configureLabel (thresholdLabel, "Threshold", Palette::secondaryText);
+    configureLabel (openTimeLabel, "Open Time", Palette::secondaryText);
+    configureLabel (lockoutTimeLabel, "Lockout Time", Palette::secondaryText);
+    configureLabel (dryWetLabel, "Dry/Wet", Palette::secondaryText);
+    configureLabel (triggerModeLabel, "Trigger Mode", Palette::secondaryText);
 
     contentComponent.addAndMakeVisible (thresholdLabel);
     contentComponent.addAndMakeVisible (openTimeLabel);
