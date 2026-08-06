@@ -8,7 +8,7 @@
 
 ## 変更履歴
 
-- Draft 0.13: UI-3第2単位の960×540基礎面、単一メインパネル、縦区切り線、静的なOPEN消灯外観、Paletteを実装時の一次定義とする方針、UI-3第3単位の静的パラメータ名Label文字仕様、およびUI-3第4単位の4個のロータリーノブ静的描画仕様を確定し、両単位の2026-08-06 Ableton Live受入れ結果を記録
+- Draft 0.13: UI-3第2単位の960×540基礎面、単一メインパネル、縦区切り線、静的なOPEN消灯外観、Paletteを実装時の一次定義とする方針、UI-3第3単位の静的パラメータ名Label文字仕様、UI-3第4単位の4個のロータリーノブ静的描画仕様、およびUI-3第5単位の4個のSlider TextBox外観仕様を確定し、第3・第4単位（2026-08-06）および第5単位（2026-08-07）のAbleton Live受入れ結果を記録
 - Draft 0.12: 最下段のテンポ参照エリアの名称、表示形式、読み取り専用であること、および通常のパラメータ入力UIとの視覚的な区別を確定
 - Draft 0.11: UI-3のカラーパレット10色を確定し、OPENインジケーターを静的な消灯表示とするUI-3の実装範囲を明確化
 - Draft 0.10: Dry/Wetの表示と直接入力を整数パーセントへ変更し、intervalを1.0 %へ変更
@@ -1190,6 +1190,60 @@ Releaseビルド済みVST3をAbleton Liveで確認し、UI-3第4単位の外観�
 - 数値欄、静的Label、`SHOT`、OPEN領域、背景、枠、および区切り線に回帰がないことを確認した
 - ノブと数値欄、およびパラメータ名に欠け、重なり、位置ずれがないことを確認した
 
+### UI-3第5単位のSlider TextBox外観仕様
+
+UI-3第5単位では、以下の4個のSlider TextBoxを同一デザインとする。
+
+- `thresholdSlider`のTextBox
+- `openTimeSlider`のTextBox
+- `lockoutTimeSlider`のTextBox
+- `dryWetSlider`のTextBox
+
+#### 対象と共通外観
+
+- boundsは第16節で確定済みの`113 × 30 logical px`を維持する
+- `TextBoxAbove`を維持する
+- 編集可能状態を維持する
+- フォントファミリーは現行のJUCE既定を維持する
+- フォントスタイルはplainとする
+- 960×540における基準フォント高は`15.0 logical px`とする
+- 通常時と編集中の両方で、文字を水平および垂直方向の中央へ揃える
+- 960×540を基準とし、既存の親Componentの変形によりUI全体と同じ比率で拡大・縮小する
+
+#### 通常表示と編集表示
+
+- 背景色は`Palette::valueAndComboBoxInterior`とし、実際の色は`#17191B`、alphaは100%とする
+- 通常文字、編集文字、および選択文字の色は`Palette::primaryText`とし、実際の色は`#ECEDEF`とする
+- 通常枠と編集focus枠の色は`Palette::borderAndSeparator`とし、実際の色は`#565B61`とする
+- 通常枠幅は`1.0 logical px`とする
+- 編集focus枠幅は`2.0 logical px`とする
+- 角丸は使用しない
+- 選択範囲の色は`Palette::orangeAccent`の`#F29A2E`とし、alphaは40%とする
+- キャレットの色は`Palette::orangeAccent`の`#F29A2E`とし、alphaは100%とする
+- hover時の外観変化は付けない
+- Disabled時は文字と枠だけを50% alphaとし、背景は不透明のまま維持する
+
+#### 状態表示と変更範囲
+
+- 第6節、第8節、および第9節で確定済みの表示書式、直接入力、全文一致検証、不正入力時の値維持と表示復元を変更しない
+- Slider TextBoxのbounds、Sliderのrange、interval、skew、マウス感度、ドラッグ方式、Attachment、APVTS、およびAutomationを変更しない
+- ロータリーノブ、静的パラメータ名Label、ComboBox、PopupMenu、およびOPENインジケーターを変更しない
+- UI-3第5単位ではBPM表示およびNote Duration Referenceを実装しない
+
+#### 2026-08-07 Ableton Live受入れ結果
+
+Releaseビルド済みVST3をAbleton Liveで確認し、UI-3第5単位の外観および既存の直接入力動作を正式に受け入れた。
+
+- 960×540の基準サイズで合格した
+- 640×360の最小サイズで合格した
+- `thresholdSlider`、`openTimeSlider`、`lockoutTimeSlider`、`dryWetSlider`の4個のSlider TextBoxが、背景`#17191B`、文字`#ECEDEF`、枠`#565B61`、選択範囲`#F29A2E`の40% alpha、キャレット`#F29A2E`で統一されていることを確認した
+- 通常表示と編集中の両方で、文字が水平および垂直方向の中央へ揃っていることを確認した
+- 編集開始時に文字の位置ずれ、および背景色の不自然な切り替わりがないことを確認した
+- 960×540と640×360の両方で、TextBoxおよび文字に欠け、重なり、位置ずれがないことを確認した
+- `Dry/Wet`へ`200`を入力すると`100 %`へ制限され、続けて`50.5`および`abc`を入力すると不正入力として拒否され、現在値の`100 %`が復元されることを確認した
+- Returnキーによる確定、全文一致検証、および不正入力時の表示復元が従来どおり動作することを確認した
+- ロータリーノブ、静的パラメータ名Label、`SHOT`、OPEN領域、背景、枠、および区切り線に回帰がないことを確認した
+
 ## 20. 開発者用パネル
 
 開発者用パネルは、調整終了後に完全削除する機能ではない。
@@ -1488,9 +1542,9 @@ Manufacturer CodeとPlugin Codeは大文字・小文字を含めて、上記の4
 - 通常UIの時間操作マッピングでskew factorまたは区分マッピングのどちらを使用するか
 - 開発者用パネルを含むUIの正確なピクセルサイズ
 - UIの余白（Note Duration Referenceの正確な内部余白と音価選択ComboBoxの最終的な内側余白を含む）
-- UI-3第3単位で確定した5個の静的パラメータ名Labelを除くUI全体のフォントファミリー
-- UI-3第3単位で確定した5個の静的パラメータ名Labelを除くUI全体のフォントサイズ（Slider TextBox、ComboBox、およびNote Duration Referenceの参照表示を含む）
-- UI-3第2単位で確定したメインパネル外枠、縦区切り線、およびOPENインジケーター枠、ならびにUI-3第4単位で確定したロータリーノブの背景円弧、値円弧、およびポインターを除く線幅（Note Duration Referenceパネルを含む）
+- UI-3第3単位で確定した5個の静的パラメータ名Label、およびUI-3第5単位で確定した4個のSlider TextBoxを除くUI全体のフォントファミリー
+- UI-3第3単位で確定した5個の静的パラメータ名Label、およびUI-3第5単位で確定した4個のSlider TextBoxを除くUI全体のフォントサイズ（ComboBoxおよびNote Duration Referenceの参照表示を含む）
+- UI-3第2単位で確定したメインパネル外枠、縦区切り線、およびOPENインジケーター枠、UI-3第4単位で確定したロータリーノブの背景円弧、値円弧、およびポインター、ならびにUI-3第5単位で確定したSlider TextBoxの通常枠および編集focus枠を除く線幅（Note Duration Referenceパネルを含む）
 - 発光インジケーターの輝度
 - 発光インジケーターのグロー量
 - OPENインジケーターの最小表示時間

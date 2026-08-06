@@ -40,6 +40,8 @@ private:
                                float rotaryStartAngle,
                                float rotaryEndAngle,
                                juce::Slider& slider) override;
+
+        juce::Label* createSliderTextBox (juce::Slider& slider) override;
     };
 
     class ContentComponent final : public juce::Component

@@ -154,6 +154,33 @@ void TimeGateAudioProcessorEditor::TimeGateLookAndFeel::drawRotarySlider (
                               juce::PathStrokeType::rounded));
 }
 
+juce::Label* TimeGateAudioProcessorEditor::TimeGateLookAndFeel::createSliderTextBox (
+    juce::Slider& slider)
+{
+    auto* label = juce::LookAndFeel_V4::createSliderTextBox (slider);
+
+    label->setFont (label->getFont().withHeight (15.0f));
+    label->setJustificationType (juce::Justification::centred);
+    label->setColour (juce::Label::textWhenEditingColourId,
+                      Palette::primaryText);
+    label->setColour (juce::Label::backgroundWhenEditingColourId,
+                      Palette::valueAndComboBoxInterior);
+    label->setColour (juce::Label::outlineWhenEditingColourId,
+                      Palette::borderAndSeparator);
+    label->setColour (juce::TextEditor::highlightedTextColourId,
+                      Palette::primaryText);
+    label->setColour (juce::CaretComponent::caretColourId,
+                      Palette::orangeAccent);
+
+    label->onEditorShow = [label]
+    {
+        if (auto* editor = label->getCurrentTextEditor())
+            editor->setJustification (juce::Justification::centred);
+    };
+
+    return label;
+}
+
 void TimeGateAudioProcessorEditor::ContentComponent::paint (juce::Graphics& graphics)
 {
     const auto mainPanelBounds = juce::Rectangle<float> (24.0f, 24.0f, 912.0f, 492.0f);
@@ -230,6 +257,21 @@ TimeGateAudioProcessorEditor::TimeGateAudioProcessorEditor (TimeGateAudioProcess
     contentComponent.addAndMakeVisible (openTimeSlider);
     contentComponent.addAndMakeVisible (lockoutTimeSlider);
     contentComponent.addAndMakeVisible (dryWetSlider);
+
+    for (auto* slider : { &thresholdSlider,
+                          &openTimeSlider,
+                          &lockoutTimeSlider,
+                          &dryWetSlider })
+    {
+        slider->setColour (juce::Slider::textBoxTextColourId,
+                           Palette::primaryText);
+        slider->setColour (juce::Slider::textBoxBackgroundColourId,
+                           Palette::valueAndComboBoxInterior);
+        slider->setColour (juce::Slider::textBoxOutlineColourId,
+                           Palette::borderAndSeparator);
+        slider->setColour (juce::Slider::textBoxHighlightColourId,
+                           Palette::orangeAccent.withAlpha (0.40f));
+    }
 
     triggerModeComboBox.addItem ("SHOT", 1);
     triggerModeComboBox.addItem ("RETRIG", 2);
