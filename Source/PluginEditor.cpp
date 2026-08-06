@@ -25,6 +25,9 @@ void configureSlider (juce::Slider& slider,
                       bool isTextBoxEditable)
 {
     slider.setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
+    slider.setRotaryParameters (1.2f * juce::MathConstants<float>::pi,
+                                2.8f * juce::MathConstants<float>::pi,
+                                true);
     slider.setTextBoxStyle (juce::Slider::TextBoxAbove,
                             ! isTextBoxEditable,
                             textBoxWidth,
@@ -57,6 +60,98 @@ void configureLabel (juce::Label& label,
     label.setInterceptsMouseClicks (false, false);
     label.setWantsKeyboardFocus (false);
 }
+}
+
+void TimeGateAudioProcessorEditor::TimeGateLookAndFeel::drawRotarySlider (
+    juce::Graphics& graphics,
+    int x,
+    int y,
+    int width,
+    int height,
+    float sliderPosProportional,
+    float rotaryStartAngle,
+    float rotaryEndAngle,
+    juce::Slider& slider)
+{
+    const auto diameter = juce::jmin (100.0f,
+                                      static_cast<float> (width),
+                                      static_cast<float> (height));
+
+    if (diameter <= 0.0f)
+        return;
+
+    const auto knobBounds = juce::Rectangle<float> (
+        static_cast<float> (x) + (static_cast<float> (width) - diameter) * 0.5f,
+        static_cast<float> (y) + static_cast<float> (height) - diameter,
+        diameter,
+        diameter);
+
+    const auto centre = knobBounds.getCentre();
+    const auto arcRadius = diameter * 0.44f;
+    const auto arcLineWidth = diameter * 0.04f;
+    const auto centreRadius = diameter * 0.31f;
+    const auto pointerStartRadius = diameter * 0.08f;
+    const auto pointerEndRadius = diameter * 0.27f;
+    const auto pointerLineWidth = diameter * 0.02f;
+
+    const auto sliderPosition = juce::jlimit (0.0f, 1.0f, sliderPosProportional);
+    const auto currentAngle = rotaryStartAngle
+        + sliderPosition * (rotaryEndAngle - rotaryStartAngle);
+    const auto alphaMultiplier = slider.isEnabled() ? 1.0f : 0.5f;
+
+    graphics.setColour (
+        Palette::valueAndComboBoxInterior.withMultipliedAlpha (alphaMultiplier));
+    graphics.fillEllipse (
+        juce::Rectangle<float> (centreRadius * 2.0f, centreRadius * 2.0f)
+            .withCentre (centre));
+
+    const juce::PathStrokeType arcStroke (
+        arcLineWidth,
+        juce::PathStrokeType::curved,
+        juce::PathStrokeType::rounded);
+
+    juce::Path backgroundArc;
+    backgroundArc.addCentredArc (centre.x,
+                                 centre.y,
+                                 arcRadius,
+                                 arcRadius,
+                                 0.0f,
+                                 rotaryStartAngle,
+                                 rotaryEndAngle,
+                                 true);
+    graphics.setColour (
+        Palette::borderAndSeparator.withMultipliedAlpha (alphaMultiplier));
+    graphics.strokePath (backgroundArc, arcStroke);
+
+    if (sliderPosition > 0.0f)
+    {
+        juce::Path valueArc;
+        valueArc.addCentredArc (centre.x,
+                                centre.y,
+                                arcRadius,
+                                arcRadius,
+                                0.0f,
+                                rotaryStartAngle,
+                                currentAngle,
+                                true);
+        graphics.setColour (
+            Palette::orangeAccent.withMultipliedAlpha (alphaMultiplier));
+        graphics.strokePath (valueArc, arcStroke);
+    }
+
+    juce::Path pointer;
+    pointer.startNewSubPath (
+        centre.getPointOnCircumference (pointerStartRadius, currentAngle));
+    pointer.lineTo (
+        centre.getPointOnCircumference (pointerEndRadius, currentAngle));
+
+    graphics.setColour (
+        Palette::primaryText.withMultipliedAlpha (alphaMultiplier));
+    graphics.strokePath (
+        pointer,
+        juce::PathStrokeType (pointerLineWidth,
+                              juce::PathStrokeType::curved,
+                              juce::PathStrokeType::rounded));
 }
 
 void TimeGateAudioProcessorEditor::ContentComponent::paint (juce::Graphics& graphics)

@@ -30,6 +30,16 @@ private:
 
     class TimeGateLookAndFeel final : public juce::LookAndFeel_V4
     {
+    public:
+        void drawRotarySlider (juce::Graphics& graphics,
+                               int x,
+                               int y,
+                               int width,
+                               int height,
+                               float sliderPosProportional,
+                               float rotaryStartAngle,
+                               float rotaryEndAngle,
+                               juce::Slider& slider) override;
     };
 
     class ContentComponent final : public juce::Component
