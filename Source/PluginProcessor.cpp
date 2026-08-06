@@ -338,6 +338,22 @@ void TimeGateAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer,
 {
     juce::ignoreUnused (midiMessages);
 
+    auto latestBpmForUi = std::numeric_limits<double>::quiet_NaN();
+
+    if (const auto* audioPlayHead = getPlayHead())
+    {
+        if (const auto position = audioPlayHead->getPosition())
+        {
+            if (const auto bpm = position->getBpm())
+            {
+                if (std::isfinite (*bpm) && *bpm > 0.0)
+                    latestBpmForUi = *bpm;
+            }
+        }
+    }
+
+    bpmForUi.store (latestBpmForUi, std::memory_order_relaxed);
+
     if (thresholdParameter == nullptr || openTimeParameter == nullptr
         || lockoutTimeParameter == nullptr || dryWetParameter == nullptr
         || triggerModeParameter == nullptr)

@@ -4,7 +4,8 @@
 
 #include <memory>
 
-class TimeGateAudioProcessorEditor final : public juce::AudioProcessorEditor
+class TimeGateAudioProcessorEditor final : public juce::AudioProcessorEditor,
+                                           private juce::Timer
 {
 public:
     explicit TimeGateAudioProcessorEditor (TimeGateAudioProcessor& processor);
@@ -14,6 +15,9 @@ public:
     void resized() override;
 
 private:
+    void timerCallback() override;
+    void updateNoteDurationReference();
+
     struct Palette final
     {
         [[maybe_unused]] inline static const juce::Colour wholeBackground { 0xFF242628 };

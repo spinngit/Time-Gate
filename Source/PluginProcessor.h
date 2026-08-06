@@ -2,6 +2,7 @@
 
 #include <atomic>
 #include <cstdint>
+#include <limits>
 
 #include <juce_audio_processors/juce_audio_processors.h>
 
@@ -37,6 +38,10 @@ public:
     void setStateInformation (const void* data, int sizeInBytes) override;
 
     juce::AudioProcessorValueTreeState& getValueTreeState() noexcept { return parameters; }
+    double getBpmForUi() const noexcept
+    {
+        return bpmForUi.load (std::memory_order_relaxed);
+    }
 
 private:
     enum class GateState
@@ -54,6 +59,7 @@ private:
     void updateGateEnvelope() noexcept;
 
     juce::AudioProcessorValueTreeState parameters;
+    std::atomic<double> bpmForUi { std::numeric_limits<double>::quiet_NaN() };
     std::atomic<float>* thresholdParameter { nullptr };
     std::atomic<float>* openTimeParameter { nullptr };
     std::atomic<float>* lockoutTimeParameter { nullptr };

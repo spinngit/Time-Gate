@@ -1,6 +1,8 @@
 #include "PluginEditor.h"
 #include "ParameterTextParser.h"
 
+#include <cmath>
+
 namespace
 {
 constexpr auto referenceWidth = 960;
@@ -18,6 +20,8 @@ constexpr auto comboBoxArrowAreaWidth = 28;
 constexpr auto comboBoxChevronLineWidth = 1.5f;
 constexpr auto comboBoxFontHeight = 16.0f;
 constexpr auto popupMenuBorderSize = 1;
+constexpr auto noteDurationUpdateIntervalMs = 500;
+constexpr auto sixteenthNoteMillisecondsPerMinute = 15000.0;
 
 constexpr auto thresholdParameterId = "threshold";
 constexpr auto openTimeParameterId = "openTime";
@@ -537,7 +541,7 @@ TimeGateAudioProcessorEditor::TimeGateAudioProcessorEditor (TimeGateAudioProcess
                     Palette::secondaryText);
     configureLabel (noteDurationValueLabel, "1/16", Palette::primaryText);
     configureLabel (noteDurationTimingLabel,
-                    "120.97 ms / 124.00 BPM",
+                    "--.-- ms / ---.-- BPM",
                     Palette::primaryText);
 
     noteDurationReferenceLabel.setJustificationType (juce::Justification::centredLeft);
@@ -590,12 +594,41 @@ TimeGateAudioProcessorEditor::TimeGateAudioProcessorEditor (TimeGateAudioProcess
                                                / static_cast<double> (referenceHeight));
 
     setSize (referenceWidth, referenceHeight);
+
+    updateNoteDurationReference();
+    startTimer (noteDurationUpdateIntervalMs);
 }
 
 TimeGateAudioProcessorEditor::~TimeGateAudioProcessorEditor()
 {
+    stopTimer();
     triggerModeComboBox.hidePopup();
     contentComponent.setLookAndFeel (nullptr);
+}
+
+void TimeGateAudioProcessorEditor::timerCallback()
+{
+    updateNoteDurationReference();
+}
+
+void TimeGateAudioProcessorEditor::updateNoteDurationReference()
+{
+    const auto bpm = processor.getBpmForUi();
+    auto timingText = juce::String { "--.-- ms / ---.-- BPM" };
+
+    if (std::isfinite (bpm) && bpm > 0.0)
+    {
+        const auto milliseconds = sixteenthNoteMillisecondsPerMinute / bpm;
+
+        if (std::isfinite (milliseconds))
+        {
+            timingText = juce::String (milliseconds, 2)
+                + " ms / " + juce::String (bpm, 2) + " BPM";
+        }
+    }
+
+    if (noteDurationTimingLabel.getText() != timingText)
+        noteDurationTimingLabel.setText (timingText, juce::dontSendNotification);
 }
 
 void TimeGateAudioProcessorEditor::paint (juce::Graphics& graphics)
