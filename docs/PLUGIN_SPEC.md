@@ -8,7 +8,7 @@
 
 ## 変更履歴
 
-- Draft 0.13: UI-3第2単位の960×540基礎面、単一メインパネル、縦区切り線、静的なOPEN消灯外観、Paletteを実装時の一次定義とする方針、UI-3第3単位の静的パラメータ名Label文字仕様、UI-3第4単位の4個のロータリーノブ静的描画仕様、およびUI-3第5単位の4個のSlider TextBox外観仕様を確定し、第3・第4単位（2026-08-06）および第5単位（2026-08-07）のAbleton Live受入れ結果を記録し、UI全体の共通フォント方針、Note Duration Referenceの静的外観・参照BPM表示・テンポ取得と更新、ローカルVST3テストの標準配置先、およびリサイズ後のサイズ保持範囲を確定
+- Draft 0.13: UI-3第2単位の960×540基礎面、単一メインパネル、縦区切り線、静的なOPEN消灯外観、Paletteを実装時の一次定義とする方針、UI-3第3単位の静的パラメータ名Label文字仕様、UI-3第4単位の4個のロータリーノブ静的描画仕様、UI-3第5単位の4個のSlider TextBox外観仕様、ならびにUI-3第6単位のTrigger Mode ComboBox／PopupMenu外観仕様を確定し、第3・第4単位（2026-08-06）および第5・第6単位（2026-08-07）のAbleton Live受入れ結果を記録し、UI全体の共通フォント方針、Note Duration Referenceの静的外観・参照BPM表示・テンポ取得と更新、ローカルVST3テストの標準配置先、およびリサイズ後のサイズ保持範囲を確定
 - Draft 0.12: 最下段のテンポ参照エリアの名称、表示形式、読み取り専用であること、および通常のパラメータ入力UIとの視覚的な区別を確定
 - Draft 0.11: UI-3のカラーパレット10色を確定し、OPENインジケーターを静的な消灯表示とするUI-3の実装範囲を明確化
 - Draft 0.10: Dry/Wetの表示と直接入力を整数パーセントへ変更し、intervalを1.0 %へ変更
@@ -1087,7 +1087,7 @@ UI-3第2単位では、以下を描画しない。
 - 値欄背景
 - ComboBox背景
 
-値欄、ComboBox、およびNote Duration Referenceのパネル外観は、後続単位で確定して実装する。
+値欄の外観はUI-3第5単位で、Trigger Mode ComboBoxの外観はUI-3第6単位で確定した。Note Duration Referenceのパネル外観は、後続単位で確定して実装する。
 
 #### OPENインジケーターの静的消灯外観
 
@@ -1129,7 +1129,7 @@ UI-3第3単位では、以下の5個の静的パラメータ名Labelを共通の
 - 既存の親Componentの変形により、UI全体と同じ比率で拡大・縮小する
 - Slider TextBoxの内部Label、ComboBox内部文字、およびPopupMenu文字はUI-3第3単位の対象外とし、変更しない
 - OPENインジケーター内に文字を追加しない
-- この決定は上記5個の静的パラメータ名Labelだけに適用する。UI全体のフォントファミリーと原則のウェイトおよびスタイルは第19節のUI共通フォント方針に従い、Slider TextBoxはUI-3第5単位の個別仕様に従う。ComboBox、PopupMenu、およびNote Duration Referenceを含むその他の文字の基準フォント高は引き続き未決事項とする
+- この決定は上記5個の静的パラメータ名Labelだけに適用する。UI全体のフォントファミリーと原則のウェイトおよびスタイルは第19節のUI共通フォント方針に従い、Slider TextBoxはUI-3第5単位の個別仕様に、Trigger Mode ComboBoxおよびそのPopupMenuはUI-3第6単位の個別仕様に従う。Note Duration Referenceを含むその他の文字の基準フォント高は引き続き未決事項とする
 
 #### 2026-08-06 Ableton Live受入れ結果
 
@@ -1270,6 +1270,107 @@ Releaseビルド済みVST3をAbleton Liveで確認し、UI-3第5単位の外観�
 - `Dry/Wet`へ`200`を入力すると`100 %`へ制限され、続けて`50.5`および`abc`を入力すると不正入力として拒否され、現在値の`100 %`が復元されることを確認した
 - Returnキーによる確定、全文一致検証、および不正入力時の表示復元が従来どおり動作することを確認した
 - ロータリーノブ、静的パラメータ名Label、`SHOT`、OPEN領域、背景、枠、および区切り線に回帰がないことを確認した
+
+### UI-3第6単位のTrigger Mode ComboBox／PopupMenu外観仕様
+
+UI-3第6単位では、既存の`triggerModeComboBox`と、同ComboBoxから開くJUCEの`PopupMenu`だけを対象とする。第11節で確定済みのTrigger Modeのパラメータ動作、第16節で確定済みのbounds、および既存のUI全体スケーリング規則は変更しない。
+
+#### 閉じたTrigger Mode ComboBox
+
+- 背景色は`Palette::valueAndComboBoxInterior`とし、実際の色は`#17191B`とする
+- 通常枠色は`Palette::borderAndSeparator`とし、実際の色は`#565B61`とする
+- 枠幅は`1.0 logical px`とする
+- 角丸半径は`3.0 logical px`とする
+- フォントはJUCE既定のサンセリフ系とする
+- フォントのウェイトおよびスタイルはRegular／plainとする
+- 960×540における基準フォント高は`16.0 logical px`とする
+- 文字色は`Palette::primaryText`とし、実際の色は`#ECEDEF`とする
+- 文字は左揃えとする
+- 左内側余白は`10.0 logical px`とする
+- 現在値として`SHOT`または`RETRIG`だけを表示する
+- 右端約`28.0 logical px`を矢印領域とする
+- 矢印は塗りつぶし三角形ではなく、細い下向きシェブロンとする
+- 通常矢印色は`Palette::secondaryText`とし、実際の色は`#A6ABB1`とする
+
+#### ComboBoxの状態表示
+
+- hover中は、枠と矢印を`Palette::orangeHover`の`#FFAE42`とする
+- keyboard focus中は、枠と矢印を`Palette::orangeAccent`の`#F29A2E`とする
+- PopupMenu表示中または押下中は、枠と矢印を`Palette::orangeAccent`の`#F29A2E`とする
+- hover、keyboard focus、PopupMenu表示中、および押下中が競合する場合は、PopupMenu表示中／押下中およびkeyboard focusの`#F29A2E`を優先する
+- 背景色と文字色は状態によって変更しない
+- 追加のfocusリング、グロー、影、およびアニメーションは使用しない
+- Disabled時は、背景、枠、文字、および矢印を含む全体を50%相当のalphaで表示する
+
+#### PopupMenu
+
+- JUCE独自`PopupMenu`を使用し、Windowsネイティブメニューへ置き換えない
+- 背景色は`Palette::valueAndComboBoxInterior`とし、実際の色は`#17191B`とする
+- 外枠色は`Palette::borderAndSeparator`とし、実際の色は`#565B61`とする
+- 外枠幅は`1.0 logical px`とする
+- フォントはJUCE既定のサンセリフ系とする
+- フォントのウェイトおよびスタイルはRegular／plainとする
+- 960×540における基準フォント高は`16.0 logical px`とする
+- 通常文字色は`Palette::primaryText`とし、実際の色は`#ECEDEF`とする
+- 項目高は`29.0 logical px`とする
+- 項目は`SHOT`、`RETRIG`の2項目とし、順序は`SHOT`、`RETRIG`とする
+- hover／highlight背景色は`Palette::orangeHover`とし、実際の色は`#FFAE42`とする
+- hover／highlight文字色は`Palette::valueAndComboBoxInterior`とし、実際の色は`#17191B`とする
+- 現在選択項目にはJUCE既定のtickを残す
+- 通常背景上のtick色は`Palette::orangeAccent`とし、実際の色は`#F29A2E`とする
+- highlight背景上のtick色は`Palette::valueAndComboBoxInterior`とし、実際の色は`#17191B`とする
+- PopupMenuの幅はComboBoxと同幅になるJUCE既定動作を維持する
+- 1列表示を維持する
+- 下側の空きが不足した場合の上側への自動反転を維持する
+- PopupMenuをプラグイン内部へ強制的に閉じ込めない
+- 独自の影は追加しない
+- 現在選択項目の初期highlightとtick生成、keyboard操作、および選択通知はJUCE既定動作を維持する
+- separator、disabled項目、sub-menu、およびアイコンが渡された項目のJUCE既定の意味を維持する
+- 960×540を基準とし、640×360では既存のUI全体スケーリングへ追従する
+
+#### 明示的な非対象
+
+- DSP
+- Trigger Modeの項目名、項目ID、および項目順
+- `triggerMode`パラメータID
+- APVTSおよび`ComboBoxAttachment`
+- 状態保存復元
+- ComboBoxの配置およびbounds
+- 他のComboBoxへの汎用化
+- OPENインジケーターの動的連動
+- Note Duration Reference
+- BPM取得および表示
+- keyboard操作の新規設計
+- アニメーション
+
+#### 2026-08-07 Ableton Live受入れ結果
+
+Releaseビルド済みのWindows版VST3をローカルVST3テスト配置先へ配置し、Ableton LiveでUI-3第6単位の外観を確認した。
+
+確認環境は以下のとおりとする。
+
+- 基準サイズ`960 × 540`
+- 最小サイズ`640 × 360`
+- Windows版VST3
+- Ableton Live
+- テスト配置先`S:\VST3\SpinnageFactory`
+
+受入れ結果は以下のとおりとする。
+
+- 閉じたComboBoxの背景、枠、文字、および下向きシェブロンが仕様どおり表示されることを確認した
+- 通常、hover、およびfocus／PopupMenu表示中の各状態が仕様どおり表示されることを確認した
+- PopupMenuの背景、外枠、文字、highlight、およびtickが仕様どおり表示されることを確認した
+- 項目が`SHOT`、`RETRIG`の順序で表示されることを確認した
+- 現在値を示すtickが表示されることを確認した
+- hover時にはhighlightだけがhover中の項目へ移動し、現在値のtick位置は変わらないことを確認した
+- `SHOT`または`RETRIG`を選択すると、閉じたComboBoxの表示が選択結果へ更新されることを確認した
+- 選択後にPopupMenuを再度開くと、現在値に対応する項目へtick位置が更新されることを確認した
+- `960 × 540`で文字、枠、およびシェブロンが正常に表示されることを確認した
+- `640 × 360`で文字、枠、およびシェブロンが正常に表示されることを確認した
+- PopupMenuに欠け、重なり、および画面外への見切れがないことを確認した
+- ロータリーノブ、Slider TextBox、静的パラメータ名Label、およびOPENインジケーターの外観に回帰がないことを確認した
+
+以上の確認項目はすべて合格とし、UI-3第6単位は完了済みとする。
 
 ## 20. 開発者用パネル
 
@@ -1572,10 +1673,10 @@ Manufacturer CodeとPlugin Codeは大文字・小文字を含めて、上記の4
 - 通常UIにおけるOpen Time／Lockout Time各領域への正確なノブ可動域配分
 - 通常UIの時間操作マッピングでskew factorまたは区分マッピングのどちらを使用するか
 - 開発者用パネルを含むUIの正確なピクセルサイズ
-- UIの余白（Note Duration Referenceの正確な内部余白と音価選択ComboBoxの最終的な内側余白を含む）
-- UI-3第3単位で確定した5個の静的パラメータ名Label、およびUI-3第5単位で確定した4個のSlider TextBoxを除くUI全体のフォントサイズ（ComboBox、PopupMenu、およびNote Duration Referenceの参照表示を含む）
-- ComboBoxおよびPopupMenuの最終外観
-- UI-3第2単位で確定したメインパネル外枠、縦区切り線、およびOPENインジケーター枠、UI-3第4単位で確定したロータリーノブの背景円弧、値円弧、およびポインター、ならびにUI-3第5単位で確定したSlider TextBoxの通常枠および編集focus枠を除く線幅（Note Duration Referenceパネルを含む）
+- UI-3第6単位で確定したTrigger Mode ComboBoxの左内側余白と右端の矢印領域を除くUIの余白（Note Duration Referenceの正確な内部余白と音価選択ComboBoxの最終的な内側余白を含む）
+- UI-3第3単位で確定した5個の静的パラメータ名Label、UI-3第5単位で確定した4個のSlider TextBox、およびUI-3第6単位で確定したTrigger Mode ComboBox／PopupMenuを除くUI全体のフォントサイズ（Note Duration Referenceの音価選択ComboBox、そのPopupMenu、および参照表示を含む）
+- Note Duration Referenceの音価選択ComboBoxおよびそのPopupMenuの最終外観
+- UI-3第2単位で確定したメインパネル外枠、縦区切り線、およびOPENインジケーター枠、UI-3第4単位で確定したロータリーノブの背景円弧、値円弧、およびポインター、UI-3第5単位で確定したSlider TextBoxの通常枠および編集focus枠、ならびにUI-3第6単位で確定したTrigger Mode ComboBoxの枠およびPopupMenuの外枠を除く線幅（Note Duration Referenceパネルおよび音価選択ComboBoxを含む）
 - 発光インジケーターの輝度
 - OPEN点灯時のグローの正確な強さ
 - OPENインジケーターの最小表示時間

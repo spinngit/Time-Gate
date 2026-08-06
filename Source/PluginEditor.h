@@ -31,6 +31,39 @@ private:
     class TimeGateLookAndFeel final : public juce::LookAndFeel_V4
     {
     public:
+        void drawComboBox (juce::Graphics& graphics,
+                           int width,
+                           int height,
+                           bool isButtonDown,
+                           int buttonX,
+                           int buttonY,
+                           int buttonW,
+                           int buttonH,
+                           juce::ComboBox& comboBox) override;
+
+        juce::Font getComboBoxFont (juce::ComboBox& comboBox) override;
+        void positionComboBoxText (juce::ComboBox& comboBox,
+                                   juce::Label& label) override;
+
+        void drawPopupMenuBackground (juce::Graphics& graphics,
+                                      int width,
+                                      int height) override;
+
+        void drawPopupMenuItem (juce::Graphics& graphics,
+                                const juce::Rectangle<int>& area,
+                                bool isSeparator,
+                                bool isActive,
+                                bool isHighlighted,
+                                bool isTicked,
+                                bool hasSubMenu,
+                                const juce::String& text,
+                                const juce::String& shortcutKeyText,
+                                const juce::Drawable* icon,
+                                const juce::Colour* textColour) override;
+
+        juce::Font getPopupMenuFont() override;
+        int getPopupMenuBorderSize() override;
+
         void drawRotarySlider (juce::Graphics& graphics,
                                int x,
                                int y,

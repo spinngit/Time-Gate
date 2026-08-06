@@ -12,6 +12,12 @@ constexpr auto maximumHeight = 1080;
 constexpr auto textBoxWidth = 113;
 constexpr auto textBoxHeight = 30;
 constexpr auto foundationLineWidth = 1.0f;
+constexpr auto comboBoxCornerRadius = 3.0f;
+constexpr auto comboBoxTextLeftPadding = 10;
+constexpr auto comboBoxArrowAreaWidth = 28;
+constexpr auto comboBoxChevronLineWidth = 1.5f;
+constexpr auto comboBoxFontHeight = 16.0f;
+constexpr auto popupMenuBorderSize = 1;
 
 constexpr auto thresholdParameterId = "threshold";
 constexpr auto openTimeParameterId = "openTime";
@@ -60,6 +66,241 @@ void configureLabel (juce::Label& label,
     label.setInterceptsMouseClicks (false, false);
     label.setWantsKeyboardFocus (false);
 }
+}
+
+void TimeGateAudioProcessorEditor::TimeGateLookAndFeel::drawComboBox (
+    juce::Graphics& graphics,
+    int width,
+    int height,
+    bool isButtonDown,
+    int,
+    int,
+    int,
+    int,
+    juce::ComboBox& comboBox)
+{
+    if (width <= 0 || height <= 0)
+        return;
+
+    const auto alphaMultiplier = comboBox.isEnabled() ? 1.0f : 0.5f;
+    const auto usesAccentColour = comboBox.isEnabled()
+        && (isButtonDown
+            || comboBox.isPopupActive()
+            || comboBox.hasKeyboardFocus (true));
+    const auto isHovered = comboBox.isEnabled() && comboBox.isMouseOver (true);
+
+    auto frameColour = Palette::borderAndSeparator;
+    auto arrowColour = Palette::secondaryText;
+
+    if (usesAccentColour)
+    {
+        frameColour = Palette::orangeAccent;
+        arrowColour = Palette::orangeAccent;
+    }
+    else if (isHovered)
+    {
+        frameColour = Palette::orangeHover;
+        arrowColour = Palette::orangeHover;
+    }
+
+    const auto bounds = juce::Rectangle<float> (
+        0.0f,
+        0.0f,
+        static_cast<float> (width),
+        static_cast<float> (height));
+
+    graphics.setColour (
+        Palette::valueAndComboBoxInterior.withMultipliedAlpha (alphaMultiplier));
+    graphics.fillRoundedRectangle (bounds, comboBoxCornerRadius);
+
+    graphics.setColour (frameColour.withMultipliedAlpha (alphaMultiplier));
+    graphics.drawRoundedRectangle (bounds.reduced (foundationLineWidth * 0.5f),
+                                   comboBoxCornerRadius,
+                                   foundationLineWidth);
+
+    const auto arrowArea = juce::Rectangle<float> (
+        static_cast<float> (width - comboBoxArrowAreaWidth),
+        0.0f,
+        static_cast<float> (comboBoxArrowAreaWidth),
+        static_cast<float> (height));
+    const auto arrowCentre = arrowArea.getCentre();
+
+    juce::Path arrow;
+    arrow.startNewSubPath (arrowCentre.x - 4.0f, arrowCentre.y - 2.0f);
+    arrow.lineTo (arrowCentre.x, arrowCentre.y + 2.0f);
+    arrow.lineTo (arrowCentre.x + 4.0f, arrowCentre.y - 2.0f);
+
+    graphics.setColour (arrowColour.withMultipliedAlpha (alphaMultiplier));
+    graphics.strokePath (
+        arrow,
+        juce::PathStrokeType (comboBoxChevronLineWidth,
+                              juce::PathStrokeType::curved,
+                              juce::PathStrokeType::rounded));
+}
+
+juce::Font TimeGateAudioProcessorEditor::TimeGateLookAndFeel::getComboBoxFont (
+    juce::ComboBox&)
+{
+    return withDefaultMetrics (juce::FontOptions { comboBoxFontHeight });
+}
+
+void TimeGateAudioProcessorEditor::TimeGateLookAndFeel::positionComboBoxText (
+    juce::ComboBox& comboBox,
+    juce::Label& label)
+{
+    label.setBounds (comboBox.getLocalBounds());
+    label.setBorderSize (juce::BorderSize<int> {
+        0, comboBoxTextLeftPadding, 0, comboBoxArrowAreaWidth });
+    label.setFont (getComboBoxFont (comboBox));
+    label.setJustificationType (juce::Justification::centredLeft);
+    label.setRepaintsOnMouseActivity (true);
+}
+
+void TimeGateAudioProcessorEditor::TimeGateLookAndFeel::drawPopupMenuBackground (
+    juce::Graphics& graphics,
+    int width,
+    int height)
+{
+    graphics.fillAll (Palette::valueAndComboBoxInterior);
+
+    if (width <= 0 || height <= 0)
+        return;
+
+    const auto bounds = juce::Rectangle<float> (
+        0.0f,
+        0.0f,
+        static_cast<float> (width),
+        static_cast<float> (height));
+
+    graphics.setColour (Palette::borderAndSeparator);
+    graphics.drawRect (bounds.reduced (foundationLineWidth * 0.5f),
+                       foundationLineWidth);
+}
+
+void TimeGateAudioProcessorEditor::TimeGateLookAndFeel::drawPopupMenuItem (
+    juce::Graphics& graphics,
+    const juce::Rectangle<int>& area,
+    bool isSeparator,
+    bool isActive,
+    bool isHighlighted,
+    bool isTicked,
+    bool hasSubMenu,
+    const juce::String& text,
+    const juce::String& shortcutKeyText,
+    const juce::Drawable* icon,
+    const juce::Colour* textColour)
+{
+    if (isSeparator)
+    {
+        auto separatorBounds = area.reduced (5, 0);
+        separatorBounds.removeFromTop (juce::roundToInt (
+            static_cast<float> (separatorBounds.getHeight()) * 0.5f - 0.5f));
+
+        graphics.setColour (Palette::borderAndSeparator);
+        graphics.fillRect (separatorBounds.removeFromTop (1));
+        return;
+    }
+
+    auto itemBounds = area.reduced (1);
+    const auto usesHighlight = isHighlighted && isActive;
+    const auto alphaMultiplier = isActive ? 1.0f : 0.5f;
+
+    if (usesHighlight)
+    {
+        graphics.setColour (Palette::orangeHover);
+        graphics.fillRect (itemBounds);
+    }
+
+    const auto normalTextColour = textColour == nullptr
+        ? Palette::primaryText
+        : *textColour;
+    const auto itemTextColour = (usesHighlight
+                                     ? Palette::valueAndComboBoxInterior
+                                     : normalTextColour)
+                                    .withMultipliedAlpha (alphaMultiplier);
+
+    graphics.setColour (itemTextColour);
+    itemBounds.reduce (juce::jmin (5, area.getWidth() / 20), 0);
+
+    auto font = getPopupMenuFont();
+    const auto maximumFontHeight = static_cast<float> (itemBounds.getHeight()) / 1.3f;
+
+    if (font.getHeight() > maximumFontHeight)
+        font.setHeight (maximumFontHeight);
+
+    graphics.setFont (font);
+
+    auto iconArea = itemBounds.removeFromLeft (
+        juce::roundToInt (maximumFontHeight)).toFloat();
+
+    if (icon != nullptr)
+    {
+        icon->drawWithin (graphics,
+                          iconArea,
+                          juce::RectanglePlacement::centred
+                              | juce::RectanglePlacement::onlyReduceInSize,
+                          1.0f);
+        itemBounds.removeFromLeft (juce::roundToInt (maximumFontHeight * 0.5f));
+    }
+    else if (isTicked)
+    {
+        auto tick = getTickShape (1.0f);
+        const auto tickColour = usesHighlight
+            ? Palette::valueAndComboBoxInterior
+            : Palette::orangeAccent;
+
+        graphics.setColour (tickColour.withMultipliedAlpha (alphaMultiplier));
+        graphics.fillPath (
+            tick,
+            tick.getTransformToScaleToFit (
+                iconArea.reduced (iconArea.getWidth() / 5.0f, 0.0f),
+                true));
+        graphics.setColour (itemTextColour);
+    }
+
+    graphics.setColour (itemTextColour);
+
+    if (hasSubMenu)
+    {
+        const auto arrowHeight = 0.6f * getPopupMenuFont().getAscent();
+        const auto arrowX = static_cast<float> (
+            itemBounds.removeFromRight (static_cast<int> (arrowHeight)).getX());
+        const auto arrowCentreY = static_cast<float> (itemBounds.getCentreY());
+
+        juce::Path arrow;
+        arrow.startNewSubPath (arrowX, arrowCentreY - arrowHeight * 0.5f);
+        arrow.lineTo (arrowX + arrowHeight * 0.6f, arrowCentreY);
+        arrow.lineTo (arrowX, arrowCentreY + arrowHeight * 0.5f);
+        graphics.strokePath (arrow, juce::PathStrokeType (2.0f));
+    }
+
+    itemBounds.removeFromRight (3);
+    graphics.drawFittedText (text,
+                             itemBounds,
+                             juce::Justification::centredLeft,
+                             1);
+
+    if (shortcutKeyText.isNotEmpty())
+    {
+        auto shortcutFont = font;
+        shortcutFont.setHeight (shortcutFont.getHeight() * 0.75f);
+        shortcutFont.setHorizontalScale (0.95f);
+        graphics.setFont (shortcutFont);
+        graphics.drawText (shortcutKeyText,
+                           itemBounds,
+                           juce::Justification::centredRight,
+                           true);
+    }
+}
+
+juce::Font TimeGateAudioProcessorEditor::TimeGateLookAndFeel::getPopupMenuFont()
+{
+    return withDefaultMetrics (juce::FontOptions { comboBoxFontHeight });
+}
+
+int TimeGateAudioProcessorEditor::TimeGateLookAndFeel::getPopupMenuBorderSize()
+{
+    return popupMenuBorderSize;
 }
 
 void TimeGateAudioProcessorEditor::TimeGateLookAndFeel::drawRotarySlider (
@@ -275,6 +516,8 @@ TimeGateAudioProcessorEditor::TimeGateAudioProcessorEditor (TimeGateAudioProcess
 
     triggerModeComboBox.addItem ("SHOT", 1);
     triggerModeComboBox.addItem ("RETRIG", 2);
+    triggerModeComboBox.setColour (juce::ComboBox::textColourId,
+                                   Palette::primaryText);
     contentComponent.addAndMakeVisible (triggerModeComboBox);
 
     configureLabel (thresholdLabel, "Threshold", Palette::secondaryText);
