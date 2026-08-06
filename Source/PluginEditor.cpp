@@ -104,6 +104,7 @@ TimeGateAudioProcessorEditor::TimeGateAudioProcessorEditor (TimeGateAudioProcess
 
     addAndMakeVisible (contentComponent);
     contentComponent.setBounds (0, 0, referenceWidth, referenceHeight);
+    contentComponent.setLookAndFeel (&timeGateLookAndFeel);
 
     configureSlider (thresholdSlider, state, thresholdParameterId, true);
     configureSlider (openTimeSlider, state, openTimeParameterId, true);
@@ -163,6 +164,12 @@ TimeGateAudioProcessorEditor::TimeGateAudioProcessorEditor (TimeGateAudioProcess
                                                / static_cast<double> (referenceHeight));
 
     setSize (referenceWidth, referenceHeight);
+}
+
+TimeGateAudioProcessorEditor::~TimeGateAudioProcessorEditor()
+{
+    triggerModeComboBox.hidePopup();
+    contentComponent.setLookAndFeel (nullptr);
 }
 
 void TimeGateAudioProcessorEditor::paint (juce::Graphics& graphics)

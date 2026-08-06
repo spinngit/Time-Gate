@@ -8,12 +8,16 @@ class TimeGateAudioProcessorEditor final : public juce::AudioProcessorEditor
 {
 public:
     explicit TimeGateAudioProcessorEditor (TimeGateAudioProcessor& processor);
-    ~TimeGateAudioProcessorEditor() override = default;
+    ~TimeGateAudioProcessorEditor() override;
 
     void paint (juce::Graphics& graphics) override;
     void resized() override;
 
 private:
+    class TimeGateLookAndFeel final : public juce::LookAndFeel_V4
+    {
+    };
+
     class SafeTextSlider final : public juce::Slider
     {
     public:
@@ -44,6 +48,7 @@ private:
     };
 
     TimeGateAudioProcessor& processor;
+    TimeGateLookAndFeel timeGateLookAndFeel;
     juce::Component contentComponent;
 
     SafeTextSlider thresholdSlider { SafeTextSlider::ParameterType::threshold };
