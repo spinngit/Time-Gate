@@ -132,6 +132,9 @@ private:
     juce::Label lockoutTimeLabel;
     juce::Label dryWetLabel;
     juce::Label triggerModeLabel;
+    juce::Label noteDurationReferenceLabel;
+    juce::Label noteDurationValueLabel;
+    juce::Label noteDurationTimingLabel;
     OpenIndicatorComponent openIndicator;
 
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> thresholdAttachment;

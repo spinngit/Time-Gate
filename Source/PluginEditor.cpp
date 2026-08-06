@@ -425,6 +425,8 @@ juce::Label* TimeGateAudioProcessorEditor::TimeGateLookAndFeel::createSliderText
 void TimeGateAudioProcessorEditor::ContentComponent::paint (juce::Graphics& graphics)
 {
     const auto mainPanelBounds = juce::Rectangle<float> (24.0f, 24.0f, 912.0f, 492.0f);
+    const auto noteDurationReferenceBounds = juce::Rectangle<float> (
+        24.0f, 449.0f, 912.0f, 67.0f);
 
     graphics.fillAll (Palette::wholeBackground);
 
@@ -432,9 +434,14 @@ void TimeGateAudioProcessorEditor::ContentComponent::paint (juce::Graphics& grap
     graphics.fillRect (mainPanelBounds);
 
     graphics.setColour (Palette::borderAndSeparator);
-    graphics.drawRect (mainPanelBounds, foundationLineWidth);
     graphics.drawLine (256.0f, 24.0f, 256.0f, 516.0f, foundationLineWidth);
     graphics.drawLine (560.0f, 24.0f, 560.0f, 516.0f, foundationLineWidth);
+
+    graphics.setColour (Palette::wholeBackground);
+    graphics.fillRect (noteDurationReferenceBounds);
+
+    graphics.setColour (Palette::borderAndSeparator);
+    graphics.drawRect (mainPanelBounds, foundationLineWidth);
 }
 
 TimeGateAudioProcessorEditor::SafeTextSlider::SafeTextSlider (ParameterType parameterTypeToUse)
@@ -525,25 +532,44 @@ TimeGateAudioProcessorEditor::TimeGateAudioProcessorEditor (TimeGateAudioProcess
     configureLabel (lockoutTimeLabel, "Lockout Time", Palette::secondaryText);
     configureLabel (dryWetLabel, "Dry/Wet", Palette::secondaryText);
     configureLabel (triggerModeLabel, "Trigger Mode", Palette::secondaryText);
+    configureLabel (noteDurationReferenceLabel,
+                    "Note Duration Reference",
+                    Palette::secondaryText);
+    configureLabel (noteDurationValueLabel, "1/16", Palette::primaryText);
+    configureLabel (noteDurationTimingLabel,
+                    "120.97 ms / 124.00 BPM",
+                    Palette::primaryText);
+
+    noteDurationReferenceLabel.setJustificationType (juce::Justification::centredLeft);
+    noteDurationValueLabel.setFont (
+        noteDurationValueLabel.getFont().withHeight (16.0f));
+    noteDurationValueLabel.setJustificationType (juce::Justification::centred);
+    noteDurationTimingLabel.setJustificationType (juce::Justification::centredLeft);
 
     contentComponent.addAndMakeVisible (thresholdLabel);
     contentComponent.addAndMakeVisible (openTimeLabel);
     contentComponent.addAndMakeVisible (lockoutTimeLabel);
     contentComponent.addAndMakeVisible (dryWetLabel);
     contentComponent.addAndMakeVisible (triggerModeLabel);
+    contentComponent.addAndMakeVisible (noteDurationReferenceLabel);
+    contentComponent.addAndMakeVisible (noteDurationValueLabel);
+    contentComponent.addAndMakeVisible (noteDurationTimingLabel);
     contentComponent.addAndMakeVisible (openIndicator);
 
-    thresholdSlider.setBounds (95, 222, 113, 138);
-    thresholdLabel.setBounds (76, 369, 150, 24);
-    openIndicator.setBounds (301, 119, 208, 208);
-    triggerModeComboBox.setBounds (305, 376, 199, 29);
-    triggerModeLabel.setBounds (305, 418, 199, 24);
-    openTimeSlider.setBounds (604, 115, 113, 137);
-    openTimeLabel.setBounds (594, 258, 134, 24);
-    lockoutTimeSlider.setBounds (605, 292, 113, 136);
-    lockoutTimeLabel.setBounds (583, 438, 156, 24);
-    dryWetSlider.setBounds (783, 219, 113, 143);
-    dryWetLabel.setBounds (773, 369, 130, 24);
+    thresholdSlider.setBounds (95, 202, 113, 138);
+    thresholdLabel.setBounds (76, 349, 150, 24);
+    openIndicator.setBounds (301, 99, 208, 208);
+    triggerModeComboBox.setBounds (305, 356, 199, 29);
+    triggerModeLabel.setBounds (305, 398, 199, 24);
+    openTimeSlider.setBounds (604, 95, 113, 137);
+    openTimeLabel.setBounds (594, 238, 134, 24);
+    lockoutTimeSlider.setBounds (605, 272, 113, 136);
+    lockoutTimeLabel.setBounds (583, 418, 156, 24);
+    dryWetSlider.setBounds (783, 199, 113, 143);
+    dryWetLabel.setBounds (773, 349, 130, 24);
+    noteDurationReferenceLabel.setBounds (272, 468, 210, 28);
+    noteDurationValueLabel.setBounds (520, 464, 129, 36);
+    noteDurationTimingLabel.setBounds (665, 468, 200, 28);
 
     thresholdAttachment = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (
         state, thresholdParameterId, thresholdSlider);

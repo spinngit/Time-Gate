@@ -1,6 +1,6 @@
 # Time Gate Plugin Specification
 
-- 文書状態: Draft 0.13
+- 文書状態: Draft 0.18
 - プラグイン名: Time Gate
 - 対象: Windows x64 / VST3 / Ableton Live
 - 実装技術: C++ / JUCE / CMake
@@ -8,6 +8,11 @@
 
 ## 変更履歴
 
+- Draft 0.18: UI-3第7単位のNote Duration Reference静的外観とレイアウトについて、ユーザーがAbleton Live上で`960 × 540`および`640 × 360`の表示と既存コントロール操作を手動確認し、横1行のNDR表示、主要UIの上方移動、外周・区切り・背景、APVTS Attachmentおよび各操作に回帰がないことを受入れ。動的NDR機能とOPENインジケーター連動は引き続き別工程とし、UI-3第7単位を正式完了
+- Draft 0.17: UI-3第7単位のNote Duration Reference横1行構成と全座標を維持し、NDR追加後の画面全体の垂直基準をそろえるため、Threshold一式、OPENインジケーター、Trigger Mode一式、およびDry/Wet一式を一律`20 logical px`上方へ移動。Draft 0.16で移動済みのOpen Time／Lockout Time縦列は追加移動せず、NDR帯、メインパネル、区切り線、および外周も変更しない。各UIグループ内部の間隔、機能、DSP、AudioProcessorValueTreeState、および動的NDR処理を変更せず、仕様書とC++を同一作業単位で更新
+- Draft 0.16: UI-3第7単位のNote Duration Referenceについて、Draft 0.15で確定した横1行構成と全座標を維持し、同帯との干渉を解消するためOpen Time／Lockout Time縦列の値表示欄、ロータリーノブ、およびパラメータ名ラベルを一律`20 logical px`上方へ移動。他の既存UI座標と両列内部の間隔を変更せず、Lockout TimeラベルとNote Duration Reference帯の間に`7 logical px`の空きを確保。動的機能およびC++実装は未実施
+- Draft 0.15: UI-3第7単位のNote Duration Referenceを、独立見出しと下段データ行からなる2段構成から、下部帯状領域内に左ラベル、中央の静的音価、および右の静的参照表示を並べる横1行構成へ変更。静的表示文字列、配色、フォント、文字揃え、960×540基準座標、既存2本の縦区切り線を背景で覆う処理、および将来ComboBoxへ置き換える中央領域の位置づけを確定し、指定座標に基づく既存Componentとの幾何学的な重なり記述を更新
+- Draft 0.14: UI-3第7単位としてNote Duration Referenceの静的外観とレイアウトを正式に定義し、見出し、固定仮表示、配色、フォント、文字揃え、960×540基準座標、一様スケーリング、既存縦区切り線との重なり処理、および明示的な非対象を確定。UI-3では静的外観だけを実装し、BPM取得、音価からmsへの実計算、動的更新、音価選択操作、およびBPM取得不能時の切り替えは次の独立した動的実装単位へ延期するよう、既存のUI-3実装範囲を整理
 - Draft 0.13: UI-3第2単位の960×540基礎面、単一メインパネル、縦区切り線、静的なOPEN消灯外観、Paletteを実装時の一次定義とする方針、UI-3第3単位の静的パラメータ名Label文字仕様、UI-3第4単位の4個のロータリーノブ静的描画仕様、UI-3第5単位の4個のSlider TextBox外観仕様、ならびにUI-3第6単位のTrigger Mode ComboBox／PopupMenu外観仕様を確定し、第3・第4単位（2026-08-06）および第5・第6単位（2026-08-07）のAbleton Live受入れ結果を記録し、UI全体の共通フォント方針、Note Duration Referenceの静的外観・参照BPM表示・テンポ取得と更新、ローカルVST3テストの標準配置先、およびリサイズ後のサイズ保持範囲を確定
 - Draft 0.12: 最下段のテンポ参照エリアの名称、表示形式、読み取り専用であること、および通常のパラメータ入力UIとの視覚的な区別を確定
 - Draft 0.11: UI-3のカラーパレット10色を確定し、OPENインジケーターを静的な消灯表示とするUI-3の実装範囲を明確化
@@ -735,8 +740,8 @@ Output =
 
 - ゲート状態インジケーター
 - Note Duration Referenceパネル
-  - 音価選択ComboBox
-  - 選択音価の換算時間と参照BPMの読み取り専用表示
+  - UI-3第7単位では、横1行の静的な左ラベル、静的音価、および静的なms／BPM参照表示
+  - 次の独立した動的実装単位では、音価選択ComboBox、および選択音価の換算時間と参照BPMの読み取り専用表示
 
 ### レイアウト原稿の位置づけ
 
@@ -780,37 +785,46 @@ scale = H / 540
 
 | 要素 | 種別 | bounds | ラベル文字 |
 | --- | --- | --- | --- |
-| Threshold | 数値表示欄 | `95, 222, 113, 30` |  |
-| Threshold | ロータリー操作部 | `100, 260, 100, 100` |  |
-| Threshold | パラメータ名ラベル | `76, 369, 150, 24` | Threshold |
-| OPENインジケーター | 表示専用矩形 | `301, 119, 208, 208` |  |
-| Trigger Mode | ComboBox | `305, 376, 199, 29` |  |
-| Trigger Mode | パラメータ名ラベル | `305, 418, 199, 24` | Trigger Mode |
-| Open Time | 数値表示欄 | `604, 115, 113, 30` |  |
-| Open Time | ロータリー操作部 | `611, 152, 100, 100` |  |
-| Open Time | パラメータ名ラベル | `594, 258, 134, 24` | Open Time |
-| Lockout Time | 数値表示欄 | `605, 292, 113, 30` |  |
-| Lockout Time | ロータリー操作部 | `611, 328, 100, 100` |  |
-| Lockout Time | パラメータ名ラベル | `583, 438, 156, 24` | Lockout Time |
-| Dry/Wet | 数値表示欄 | `783, 219, 113, 30` |  |
-| Dry/Wet | ロータリー操作部 | `788, 262, 100, 100` |  |
-| Dry/Wet | パラメータ名ラベル | `773, 369, 130, 24` | Dry/Wet |
-| Note Duration Reference | 音価選択ComboBox用の既存領域 | `496, 486, 129, 30` |  |
-| Note Duration Reference | 参照表示用の既存領域 | `641, 486, 113, 30` |  |
+| Threshold | 数値表示欄 | `95, 202, 113, 30` |  |
+| Threshold | ロータリー操作部 | `100, 240, 100, 100` |  |
+| Threshold | パラメータ名ラベル | `76, 349, 150, 24` | Threshold |
+| OPENインジケーター | 表示専用矩形 | `301, 99, 208, 208` |  |
+| Trigger Mode | ComboBox | `305, 356, 199, 29` |  |
+| Trigger Mode | パラメータ名ラベル | `305, 398, 199, 24` | Trigger Mode |
+| Open Time | 数値表示欄 | `604, 95, 113, 30` |  |
+| Open Time | ロータリー操作部 | `611, 132, 100, 100` |  |
+| Open Time | パラメータ名ラベル | `594, 238, 134, 24` | Open Time |
+| Lockout Time | 数値表示欄 | `605, 272, 113, 30` |  |
+| Lockout Time | ロータリー操作部 | `611, 308, 100, 100` |  |
+| Lockout Time | パラメータ名ラベル | `583, 418, 156, 24` | Lockout Time |
+| Dry/Wet | 数値表示欄 | `783, 199, 113, 30` |  |
+| Dry/Wet | ロータリー操作部 | `788, 242, 100, 100` |  |
+| Dry/Wet | パラメータ名ラベル | `773, 349, 130, 24` | Dry/Wet |
+| Note Duration Reference | 静的背景領域 | `24, 449, 912, 67` |  |
+| Note Duration Reference | 左ラベル領域 | `272, 468, 210, 28` | Note Duration Reference |
+| Note Duration Reference | 静的音価領域 | `520, 464, 129, 36` | 1/16 |
+| Note Duration Reference | 静的参照表示領域 | `665, 468, 200, 28` | 120.97 ms / 124.00 BPM |
 
 - OPENインジケーターには操作部、文字、ラベルを重ねない。動作は第17節を維持し、最小点灯時間は未決事項とする
 - Trigger Modeの選択肢は第11節どおり`SHOT`、`RETRIG`とする
 - 音価の選択肢、初期値、換算方法、表示書式は第18節を維持する
 - 各ロータリーパラメータは、数値欄を上、ノブを中央、パラメータ名を下に配置する
 - Trigger ModeはComboBoxを上、パラメータ名を下に配置する
-- Note Duration Referenceは通常UIの最下段に配置し、既存の左側の音価選択領域と右側の参照表示領域を維持する
-- 上記2領域は既存レイアウトで確保済みの領域を示す。パネル名称、参照BPM表示を含む正確な内部座標は未決事項とする
+- Draft 0.16では、Open Time／Lockout Time縦列の6要素をDraft 0.15の座標から一律`20 logical px`上方へ移動した
+- Draft 0.17では、残る主要UIであるThreshold一式、OPENインジケーター、Trigger Mode一式、およびDry/Wet一式の9要素をDraft 0.16の座標から一律`20 logical px`上方へ移動する
+- Draft 0.17で移動する9要素は、各要素の`x`、`width`、`height`を変更せず、`y`だけを`20 logical px`減らす。各UIグループ内部の並び順、要素間の距離、および視覚的なまとまりを維持する
+- Open Time／Lockout Time縦列はDraft 0.16の現行座標を維持し、Draft 0.17では追加移動しない
+- メインパネル、外周、既存の縦区切り線、Note Duration Reference帯と同帯内の3要素、およびその他すべての既存UI座標は変更しない
+- Note Duration Referenceは通常UIの最下段に横長の帯状領域として配置し、UI-3第7単位では、左ラベル、静的音価、および静的参照表示の3要素を横1行で表示する
+- Note Duration Referenceの背景、左ラベル、静的音価、および静的参照表示の正確な基準座標は上表および第19節のUI-3第7単位仕様を正式値とする
+- 第18節で定める操作可能な音価選択ComboBoxおよび動的参照表示は、UI-3第7単位には含めず、次の独立した動的実装単位で扱う
 
 ### 位置関係
 
 - 左側にThreshold、中央左に大型の矩形OPENインジケーター、その下にTrigger Modeを配置する
-- 中央右の上段にOpen Time、下段にLockout Timeを縦並びで配置する
-- 右側にDry/Wet、最下段にNote Duration Referenceを配置する
+- 中央右の上段にOpen Time、下段にLockout Timeを縦並びで配置する。この縦列はDraft 0.16で従来位置から`20 logical px`上方へ移動済みとし、Draft 0.17では追加移動しない
+- Draft 0.17では、Threshold一式、OPENインジケーター、Trigger Mode一式、およびDry/Wet一式もDraft 0.16の位置から`20 logical px`上方へ移動し、Note Duration Referenceより上にある主要UI全体を同じ垂直基準へそろえる
+- 右側にDry/Wet、左・中央・右の3領域を横断する最下段の帯状領域にNote Duration Referenceを配置する
 - 操作可能な要素と表示専用要素を見た目で区別する
 
 UIラベルは以下の表記へ統一する。
@@ -857,13 +871,16 @@ Dry/Wetの表示例:
 
 通常UIの最下段に、Open TimeとLockout Timeで共有する独立したテンポ参照エリアを1つ配置する。
 
+本節は、Note Duration Referenceの最終的な動的動作を含む仕様を定める。UI-3第7単位では、このうち静的外観とレイアウトだけを実装し、ホスト情報、計算、操作、および動的更新を使用しない。UI-3第7単位の正確な静的仕様と非対象は、第19節に定める。
+
 パネル名称は`Note Duration Reference`とする。
 
 Note Duration Referenceは、音価を現在の参照BPMに基づいて実時間へ換算し、Open TimeおよびLockout Timeを音楽的な長さと比較するための参照情報を表示するエリアとする。通常のプラグインパラメータ値を編集するための領域ではなく、Open TimeまたはLockout Timeの値そのものを変更する機能ではない。
 
 このパネルには以下を配置する。
 
-- パネル名称`Note Duration Reference`
+- セクション名`Note Duration Reference`
+- UI上の見出し`NOTE DURATION REFERENCE`
 - 音価を選択するComboBox
 - 選択した音価を現在の参照BPMで換算した時間表示
 - 換算に使用した参照BPMの表示
@@ -944,6 +961,7 @@ Note Duration Referenceは、音価を現在の参照BPMに基づいて実時間
 - 表示例は`120.97 ms / 124.00 BPM`とする
 - ホストからBPMを取得できない場合、ホストがBPMを提供しない場合、またはBPMが0以下の場合、全音価の換算時間は`--.-- ms`、参照BPMは`---.-- BPM`と表示する
 - BPM取得不能時の同一行表示は`--.-- ms / ---.-- BPM`とする
+- 上記のBPM取得不能時表示は、次の独立した動的実装単位で使用する将来仕様として維持する。UI-3第7単位では動的な取得可否判定および表示切り替えを行わない
 
 ### 読み取り専用と視覚的な区別
 
@@ -966,19 +984,20 @@ Note Duration Referenceは、音価を現在の参照BPMに基づいて実時間
 - 換算時間と参照BPMを、編集可能な数値TextBoxと誤認しにくい外観にする
 - 換算時間と参照BPMには、通常のパラメータTextBoxと同じ入力欄風の枠や背景を使用しない
 - 音価選択ComboBoxは、操作可能な要素として判別できる外観を維持する
-- パネル名称`Note Duration Reference`を表示する
+- UI上の見出し`NOTE DURATION REFERENCE`を表示する
 - 参照表示のフォントウェイトはRegularとする
 - BPM表示、音価選択ComboBox内の音価名、および換算時間は、原則として同じRegularウェイトへ統一する
 
 ### UI-3における実装範囲
 
-- UI-3ではテンポ参照を実装しない
-- UI-3ではホストからBPMを取得しない
-- UI-3では音価からmsへの換算処理を実装しない
-- UI-3ではNote Duration Referenceの音価選択ComboBoxを実装しない
-- UI-3では換算時間と参照BPMの表示を実装しない
-- UI-3では最下段の将来用領域を壊さず維持する
-- Note Duration Referenceの実装はUI-3完了後の別工程とする
+- UI-3第7単位では、Note Duration Referenceの静的外観とレイアウトだけを実装する
+- UI-3第7単位では、左ラベルとして`Note Duration Reference`を、静的音価として`1/16`を、静的参照表示として`120.97 ms / 124.00 BPM`を固定表示する
+- 上記3つの文字列は外観確認用の固定表示であり、音価および参照表示はホストBPM、音価選択、Open Time、またはLockout Timeから取得・計算した値ではない
+- 中央の静的音価領域は、次の独立した動的実装単位で音価選択ComboBoxへ置き換える位置と外観を示す
+- UI-3第7単位ではホストからBPMを取得せず、音価からmsへの実計算を行わず、参照表示を動的更新しない
+- UI-3第7単位では音価選択ComboBoxおよびPopupMenuを実装せず、音価選択の操作を受け付けない
+- BPM取得、音価からmsへの実計算、音価選択操作、BPM取得不能時の表示切り替え、および動的更新は、UI-3第7単位完了後の次の独立した動的実装単位で扱う
+- 第18節で確定済みのテンポ取得、計算、表示形式、BPM取得不能時表示、および更新周期の将来仕様は削除せず維持する
 
 ## 19. UI描画方針
 
@@ -1064,12 +1083,13 @@ UI-3第2単位では、複数の小さなカード型パネルを作らず、1�
 - 色は、UI-3カラーパレットの通常枠・区切り線色`#565B61`とする
 - 線幅は`1.0 logical px`とする
 - 水平区切り線はUI-3第2単位では描画しない
+- UI-3第7単位の最終外観では、`x = 256`および`x = 560`の縦区切り線のうちNote Duration Reference背景領域と重なる部分を、同背景の描画によって覆い、Note Duration Reference内部へ表示しない。2本の縦区切り線自体の基準座標は変更しない
 
 3領域の概念上の用途は以下のとおりとする。
 
 - 左領域にはThresholdを配置する
 - 中央領域にはOPENインジケーターとTrigger Modeを配置する
-- 右領域にはOpen Time、Lockout Time、Dry/Wet、および将来のNote Duration Referenceを配置する
+- 右領域にはOpen Time、Lockout Time、およびDry/Wetを配置する。Note Duration ReferenceはUI-3第7単位で左・中央・右の3領域を横断する最下段の帯状領域へ配置する
 
 この領域分割は基礎面の描画だけを定めるものであり、第16節で確定済みの各Componentのboundsを変更しない。
 
@@ -1087,13 +1107,13 @@ UI-3第2単位では、以下を描画しない。
 - 値欄背景
 - ComboBox背景
 
-値欄の外観はUI-3第5単位で、Trigger Mode ComboBoxの外観はUI-3第6単位で確定した。Note Duration Referenceのパネル外観は、後続単位で確定して実装する。
+値欄の外観はUI-3第5単位で、Trigger Mode ComboBoxの外観はUI-3第6単位で確定した。Note Duration Referenceの静的外観とレイアウトはUI-3第7単位で確定し、動的機能は次の独立した実装単位で扱う。
 
 #### OPENインジケーターの静的消灯外観
 
-既存のOPENインジケーターboundsを維持する。
+Draft 0.17で確定した現行のOPENインジケーターboundsを使用する。
 
-- boundsは`x = 301, y = 119, width = 208, height = 208`とする
+- boundsは`x = 301, y = 99, width = 208, height = 208`とする
 - 消灯時の塗り色は、UI-3カラーパレットのOPEN消灯色`#242628`とし、全体背景色と同じ値とする
 - 枠色は、UI-3カラーパレットの通常枠・区切り線色`#565B61`とする
 - 枠幅は`1.0 logical px`とする
@@ -1129,7 +1149,7 @@ UI-3第3単位では、以下の5個の静的パラメータ名Labelを共通の
 - 既存の親Componentの変形により、UI全体と同じ比率で拡大・縮小する
 - Slider TextBoxの内部Label、ComboBox内部文字、およびPopupMenu文字はUI-3第3単位の対象外とし、変更しない
 - OPENインジケーター内に文字を追加しない
-- この決定は上記5個の静的パラメータ名Labelだけに適用する。UI全体のフォントファミリーと原則のウェイトおよびスタイルは第19節のUI共通フォント方針に従い、Slider TextBoxはUI-3第5単位の個別仕様に、Trigger Mode ComboBoxおよびそのPopupMenuはUI-3第6単位の個別仕様に従う。Note Duration Referenceを含むその他の文字の基準フォント高は引き続き未決事項とする
+- この決定は上記5個の静的パラメータ名Labelだけに適用する。UI全体のフォントファミリーと原則のウェイトおよびスタイルは第19節のUI共通フォント方針に従い、Slider TextBoxはUI-3第5単位の個別仕様に、Trigger Mode ComboBoxおよびそのPopupMenuはUI-3第6単位の個別仕様に、Note Duration Referenceの静的文字はUI-3第7単位の個別仕様に従う。これらを除く文字の基準フォント高は引き続き未決事項とする
 
 #### 2026-08-06 Ableton Live受入れ結果
 
@@ -1372,6 +1392,202 @@ Releaseビルド済みのWindows版VST3をローカルVST3テスト配置先へ�
 
 以上の確認項目はすべて合格とし、UI-3第6単位は完了済みとする。
 
+### UI-3第7単位のNote Duration Reference静的外観・レイアウト仕様
+
+UI-3第7単位では、Note Duration Referenceの静的外観とレイアウトだけを実装する。ホストBPM、計算結果、操作状態、およびDSP状態には接続しない。
+
+#### 名称と表示構成
+
+- セクション名は`Note Duration Reference`とする
+- Note Duration Referenceは、通常UI最下部の独立した横長の帯状領域として表示する
+- 構成は、左ラベル、中央の音価表示、および右の参照表示の3要素を横1行で並べる
+- 左側にはラベル`Note Duration Reference`を表示する
+- 中央には音価表示`1/16`を表示する
+- 中央の`1/16`は、次の独立した動的実装単位で音価選択ComboBoxへ置き換わる静的外観として扱う
+- 右側には参照表示`120.97 ms / 124.00 BPM`を表示する
+- 独立した見出し行を設けない
+- 6種類の音価を縦一覧として表示しない
+- UI-3第7単位では、上記3つの文字列を固定表示する
+- 音価、ms値、およびBPMは外観確認用の固定仮表示であり、ユーザー操作、ホスト情報、または実計算によって変更しない
+
+#### 背景、枠、および区切り
+
+- パネル背景は`Palette::wholeBackground`とし、実際の色は`#242628`とする
+- 外周枠を描画しない
+- 音価表示に独立した枠または入力欄風の背景を描画しない
+- ms／BPM表示欄に枠または入力欄風の背景を描画しない
+- 行または列の区切り線を描画しない
+- Slider TextBoxのような編集可能な入力欄に見せない
+- 中央の音価表示は将来ComboBoxへ置き換わる領域だが、UI-3第7単位では操作可能な入力欄として扱わない
+- メインパネルと異なる背景色、および各内容領域の確定boundsから生じる余白だけで独立領域として見せる
+- 影、グロー、およびアニメーションを追加しない
+
+#### 色、フォント、および文字揃え
+
+| 表示要素 | 文字列 | 文字色 | フォント高 | ウェイト／スタイル | 文字揃え |
+| --- | --- | --- | --- | --- | --- |
+| 左ラベル | `Note Duration Reference` | `Palette::secondaryText`（`#A6ABB1`） | `15.0 logical px` | Regular／plain | 左揃え |
+| 音価表示 | `1/16` | `Palette::primaryText`（`#ECEDEF`） | `16.0 logical px` | Regular／plain | 中央揃え |
+| 参照表示 | `120.97 ms / 124.00 BPM` | `Palette::primaryText`（`#ECEDEF`） | `15.0 logical px` | Regular／plain | 左揃え |
+
+- 3要素ともJUCE既定のサンセリフ系システムフォントを使用する
+- 特定のフォント名を指定しない
+- 外部フォントファイルを追加または同梱しない
+- Bold、Italic、Condensedなどの追加スタイルを使用しない
+
+#### 960×540基準の静的レイアウト
+
+以下を960×540におけるlogical coordinatesの正式値とする。
+
+| 領域 | bounds |
+| --- | --- |
+| Note Duration Reference背景 | `x = 24, y = 449, width = 912, height = 67` |
+| 左ラベル | `x = 272, y = 468, width = 210, height = 28` |
+| 音価表示 | `x = 520, y = 464, width = 129, height = 36` |
+| 参照表示 | `x = 665, y = 468, width = 200, height = 28` |
+
+- Note Duration Reference背景は、メインパネル最下部を左端から右端まで横断する帯として扱う
+- 左ラベル、音価表示、および参照表示は、背景領域内で縦方向中央に揃える
+- 3つの内容領域の中心は、いずれも`y = 482 logical px`とする
+- 左ラベル領域と音価表示領域の間隔は`38 logical px`とする
+- 音価表示領域と参照表示領域の間隔は`16 logical px`とする
+- 3つの内容領域は、左ラベル、音価表示、参照表示の順に横1列で並べる
+
+既存の縦区切り線`x = 256`および`x = 560`は、Note Duration Reference背景領域と重なる範囲では表示しない。最終描画結果では、基礎面の2本の縦区切り線を描いた後、Note Duration Reference背景を描いて重複部分を覆う。既存の縦区切り線の座標、色、および線幅自体は変更しない。
+
+Note Duration Reference背景は既存の子Componentより後ろへ配置する。Open Time／Lockout Time縦列の6要素はDraft 0.16で確定した現行boundsを維持し、Draft 0.17では、Threshold一式、OPENインジケーター、Trigger Mode一式、およびDry/Wet一式を後述のboundsへ変更する。Note Duration Referenceの左ラベル、音価表示、および参照表示は同背景より前へ表示し、bounds、表示内容、および操作を変更しない。Note Duration Reference専用の外周枠は描画しないが、メインパネルの既存外枠は同背景より前へ表示し、従来どおり維持する。
+
+#### Open Time／Lockout Time縦列の上方移動
+
+UI-3第7単位では、Note Duration Referenceの横1行構成と全座標を維持したまま、同帯との干渉を解消するため、Open Time／Lockout Time縦列の以下6要素を従来位置から正確に`20 logical px`上方へ移動する。
+
+| 要素 | 変更前bounds | UI-3第7単位の変更後bounds |
+| --- | --- | --- |
+| Open Time値表示欄 | `x = 604, y = 115, width = 113, height = 30` | `x = 604, y = 95, width = 113, height = 30` |
+| Open Timeロータリーノブ | `x = 611, y = 152, width = 100, height = 100` | `x = 611, y = 132, width = 100, height = 100` |
+| Open Timeラベル | `x = 594, y = 258, width = 134, height = 24` | `x = 594, y = 238, width = 134, height = 24` |
+| Lockout Time値表示欄 | `x = 605, y = 292, width = 113, height = 30` | `x = 605, y = 272, width = 113, height = 30` |
+| Lockout Timeロータリーノブ | `x = 611, y = 328, width = 100, height = 100` | `x = 611, y = 308, width = 100, height = 100` |
+| Lockout Timeラベル | `x = 583, y = 438, width = 156, height = 24` | `x = 583, y = 418, width = 156, height = 24` |
+
+- 6要素とも`x`、`width`、`height`を変更せず、`y`だけを変更前から`20 logical px`減らす
+- ロータリーノブの外形boundsは、第16節および上表の整数logical coordinatesを正式値とし、本単位では水平方向の座標を変更しない
+- Open Time値表示欄と同ノブの間隔`7 logical px`、同ノブと同ラベルの間隔`6 logical px`を維持する
+- Open TimeラベルとLockout Time値表示欄の間隔`10 logical px`を維持する
+- Lockout Time値表示欄と同ノブの間隔`6 logical px`、同ノブと同ラベルの間隔`10 logical px`を維持する
+- 変更後のLockout Timeラベル下端は`y = 442`、Note Duration Reference背景上端は`y = 449`であり、両者の間に正確に`7 logical px`の空きを設ける
+- Open Time値表示欄の上端は`y = 95`であり、メインパネル上端`y = 24`との間に`71 logical px`の空きを維持する
+- 変更後の6要素は、Threshold一式、Dry/Wet一式、OPENインジケーター、Trigger Mode一式、Note Duration Reference背景および同帯内の3要素と幾何学的に重ならない
+- 変更後の6要素は、すべてメインパネルのbounds内へ収める
+- Open Time／Lockout Time縦列はDraft 0.16の現行boundsを維持し、Draft 0.17では追加移動しない
+
+#### 残る主要UI要素の上方移動
+
+Draft 0.17では、Note Duration Referenceより上にある主要UI全体を同じ垂直基準へそろえるため、Draft 0.16で移動していなかった以下9要素を現在位置から正確に`20 logical px`上方へ移動する。
+
+| 要素 | Draft 0.16の変更前bounds | Draft 0.17の変更後bounds |
+| --- | --- | --- |
+| Threshold値表示欄 | `x = 95, y = 222, width = 113, height = 30` | `x = 95, y = 202, width = 113, height = 30` |
+| Thresholdロータリーノブ | `x = 100, y = 260, width = 100, height = 100` | `x = 100, y = 240, width = 100, height = 100` |
+| Thresholdラベル | `x = 76, y = 369, width = 150, height = 24` | `x = 76, y = 349, width = 150, height = 24` |
+| OPENインジケーター | `x = 301, y = 119, width = 208, height = 208` | `x = 301, y = 99, width = 208, height = 208` |
+| Trigger Mode ComboBox | `x = 305, y = 376, width = 199, height = 29` | `x = 305, y = 356, width = 199, height = 29` |
+| Trigger Modeラベル | `x = 305, y = 418, width = 199, height = 24` | `x = 305, y = 398, width = 199, height = 24` |
+| Dry/Wet値表示欄 | `x = 783, y = 219, width = 113, height = 30` | `x = 783, y = 199, width = 113, height = 30` |
+| Dry/Wetロータリーノブ | `x = 788, y = 262, width = 100, height = 100` | `x = 788, y = 242, width = 100, height = 100` |
+| Dry/Wetラベル | `x = 773, y = 369, width = 130, height = 24` | `x = 773, y = 349, width = 130, height = 24` |
+
+- 9要素とも`x`、`width`、`height`を変更せず、`y`だけをDraft 0.16の位置から`20 logical px`減らす
+- Threshold一式、Trigger Mode一式、およびDry/Wet一式は、それぞれのグループ内部の並び順、要素間の距離、および視覚的なまとまりを維持する
+- OPENインジケーターはComponent全体を移動し、同Componentのローカルbounds全体へ描く背景と枠も一体で同じ`20 logical px`上方へ移動する
+- 変更後のOPENインジケーター上端は`y = 99`であり、メインパネル上端`y = 24`との間に`75 logical px`の空きがある
+- 変更後のOPENインジケーター下端は`y = 307`、Trigger Mode ComboBox上端は`y = 356`であり、両者の間に`49 logical px`の空きがある
+- 変更後のTrigger Modeラベル下端は`y = 422`、Note Duration Reference背景上端は`y = 449`であり、両者の間に`27 logical px`の空きがある
+- 変更後のDry/Wetラベル下端は`y = 373`、Note Duration Reference背景上端は`y = 449`であり、両者の間に`76 logical px`の空きがある
+- 変更後のThreshold一式、OPENインジケーター、Trigger Mode一式、およびDry/Wet一式は、互いに、Open Time／Lockout Time縦列と、Note Duration Reference背景および同帯内の3要素と幾何学的に重ならない
+- 変更後の9要素は、すべてメインパネルのbounds`x = 24, y = 24, width = 912, height = 492`内へ収める
+- Open Time／Lockout Time縦列、Note Duration Reference帯と同帯内の3要素、メインパネル、外周、既存の縦区切り線、およびその他すべての既存UI座標は変更しない
+- Lockout Timeラベル下端`y = 442`とNote Duration Reference背景上端`y = 449`の`7 logical px`の空きを維持する
+- 機能、DSP、AudioProcessorValueTreeState、および動的なNote Duration Reference処理は変更しない
+
+#### リサイズ
+
+- 960×540を基準論理サイズとする
+- 640×360を含むすべての許可サイズで、UI全体と同じ共通`scale`を使用して一様に拡大・縮小する
+- 640×360専用のレスポンシブ・リフローを行わない
+- 文字だけを別の倍率で拡大・縮小しない
+- bounds、内側余白、要素間隔、およびフォント高へ同じ共通`scale`を適用する
+- 960×540と640×360で、左ラベル、音価表示、および参照表示を横1行に並べる同じ構成を維持する
+
+#### 明示的な非対象
+
+UI-3第7単位では、以下を実装または変更しない。
+
+- DAWからのBPM取得
+- `processBlock()`でのBPM取得
+- `AudioPlayHead`または`PositionInfo`の使用
+- BPM共有用`atomic`
+- 500 ms周期の`Timer`
+- BPM変更の動的反映
+- 音価からmsへの実計算
+- BPM取得不能時の動的な表示切り替え
+- 音価選択の操作
+- Note Duration Reference用ComboBoxまたはPopupMenuの実動作
+- Open TimeまたはLockout Timeとの連動
+- OPENインジケーターの動的連動
+- 開発者向けパネル
+- DSP変更
+- AudioProcessorValueTreeStateの変更
+- DAW Automationまたは状態保存
+- CMake変更
+- JUCEまたはJUCE submoduleの変更
+
+第18節で確定済みのホストBPM取得、音価からmsへの換算式、500 ms更新、BPM変更追従、およびBPM取得不能時の`--.-- ms / ---.-- BPM`表示は削除しない。これらはUI-3第7単位へ含めず、次の独立した動的実装単位で使用する。
+
+#### 2026-08-07 Ableton Live受入れ結果
+
+Draft 0.17に基づくWindows x64 Release VST3について、ユーザーがAbleton Live上でUI-3第7単位の外観、レイアウト、および既存操作を手動確認した。CodexによるAbleton Liveの起動、画面操作、およびスクリーンショット確認は行わず、以下はユーザーから報告された受入れ結果を正式に記録する。
+
+確認環境は以下のとおりとする。
+
+- 基準サイズ`960 × 540`
+- 最小サイズ`640 × 360`
+- Windows x64 Release VST3
+- Ableton Live
+- テスト配置先`S:\VST3\SpinnageFactory`
+
+`960 × 540`の受入れ結果は以下のとおりとする。
+
+- Note Duration Referenceが通常UI下部の横1行構成で正常に表示される
+- 左ラベル`Note Duration Reference`、中央の`1/16`、および右の`120.97 ms / 124.00 BPM`が欠けや重なりなく表示される
+- Note Duration Referenceより上にある主要UI全体を`20 logical px`上方へ移動した配置が自然に見える
+- Open Time／Lockout Time縦列との視覚的なバランスに問題がない
+- Lockout TimeラベルとNote Duration Reference帯の間隔に問題がない
+- Note Duration Reference帯内に既存の縦区切り線が表示されない
+- メインパネルの既存外周線が維持される
+- その他の既存UIに外観上の回帰がない
+
+`640 × 360`の受入れ結果は以下のとおりとする。
+
+- `960 × 540`と同じ構成を維持したまま、UI全体が一様に縮小される
+- Note Duration Referenceの3要素に欠けや重なりがない
+- 文字を判読できる
+- Lockout TimeラベルとNote Duration Reference帯が重ならない
+- 外周線、縦区切り線、および背景描画に崩れがない
+- その他の既存UIに外観上の回帰がない
+
+操作の受入れ結果は以下のとおりとする。
+
+- Thresholdを操作できる
+- Open Timeを操作できる
+- Lockout Timeを操作できる
+- Dry/Wetを操作できる
+- Trigger ModeのPopupMenuを操作できる
+- SHOT／RETRIGを正常に切り替えられる
+- AudioProcessorValueTreeState（APVTS）の各Attachmentおよび各コントロールの既存操作に回帰がない
+
+以上の外観、レイアウト、および操作の確認項目はすべて合格とする。DAWからのBPM取得、Timer、音価選択動作、音価からmsへの実計算、およびその他の動的なNote Duration Reference機能は、引き続き次の独立した動的実装単位で扱う。OPENインジケーターの動的連動も引き続き別工程とする。UI-3第7単位「Note Duration Referenceの静的外観とレイアウト」は正式完了とする。
+
 ## 20. 開発者用パネル
 
 開発者用パネルは、調整終了後に完全削除する機能ではない。
@@ -1593,8 +1809,20 @@ JUCEの利用条件については、配布前の再確認事項として残す�
 - Trigger ModeをプルダウンでSHOTまたはRETRIGへ変更できる
 - PNGやJPEGなどの画像素材を使っていない
 - 5つのプラグインパラメータ以外の通常ユーザー向けパラメータを追加していない
+- UI-3第7単位では、最下段の帯状領域に左ラベル`Note Duration Reference`、中央の`1/16`、および右の`120.97 ms / 124.00 BPM`が横1行で固定表示される
+- UI-3第7単位では、中央の`1/16`が将来の音価選択ComboBoxへ置き換わる静的外観として表示され、操作できない
+- UI-3第7単位では、Note Duration Referenceの外周、音価表示、参照表示、および行・列に枠または区切り線が表示されない
+- UI-3第7単位では、BPM取得、音価からmsへの実計算、音価選択操作、および動的更新が行われない
+- UI-3第7単位では、Open Time／Lockout Time縦列の6要素がDraft 0.16でそれぞれ変更前から`20 logical px`上方へ移動し、Draft 0.17ではその位置から追加移動しない
+- Draft 0.17では、Threshold一式、OPENインジケーター、Trigger Mode一式、およびDry/Wet一式の9要素がDraft 0.16の位置から`20 logical px`上方へ移動し、各要素の`x`、`width`、`height`および各グループ内部の間隔が維持される
+- 変更後のLockout TimeラベルとNote Duration Reference背景の間に`7 logical px`の空きがあり、両者が重ならない
+- Note Duration Referenceの横1行構成、文字列、および全座標、ならびにメインパネル、外周、および既存の縦区切り線の座標が変更されていない
+- UI-3第7単位のNote Duration Referenceが、960×540と640×360で3要素の横1行構成を維持する
+
+次の独立した動的実装単位におけるNote Duration Referenceの受入れ条件は、以下とする。
+
 - 124 BPMかつ1/16を選択した場合、`120.97 ms / 124.00 BPM`と表示される
-- 最下段の独立パネルに`Note Duration Reference`と表示される
+- 最下段の独立パネルに`NOTE DURATION REFERENCE`と表示される
 - 換算時間と参照BPMは読み取り専用で、音価選択ComboBoxだけがパネル内で操作可能である
 - 音価変更に応じて正しい値へ更新される
 - BPM変更へ追従する
@@ -1673,10 +1901,10 @@ Manufacturer CodeとPlugin Codeは大文字・小文字を含めて、上記の4
 - 通常UIにおけるOpen Time／Lockout Time各領域への正確なノブ可動域配分
 - 通常UIの時間操作マッピングでskew factorまたは区分マッピングのどちらを使用するか
 - 開発者用パネルを含むUIの正確なピクセルサイズ
-- UI-3第6単位で確定したTrigger Mode ComboBoxの左内側余白と右端の矢印領域を除くUIの余白（Note Duration Referenceの正確な内部余白と音価選択ComboBoxの最終的な内側余白を含む）
-- UI-3第3単位で確定した5個の静的パラメータ名Label、UI-3第5単位で確定した4個のSlider TextBox、およびUI-3第6単位で確定したTrigger Mode ComboBox／PopupMenuを除くUI全体のフォントサイズ（Note Duration Referenceの音価選択ComboBox、そのPopupMenu、および参照表示を含む）
+- UI-3第6単位で確定したTrigger Mode ComboBoxの左内側余白と右端の矢印領域、およびUI-3第7単位で確定したNote Duration Reference各静的内容領域の配置から生じる余白を除くUIの余白（次の動的実装単位で追加するNote Duration Reference音価選択ComboBoxの最終的な内側余白を含む）
+- UI-3第3単位で確定した5個の静的パラメータ名Label、UI-3第5単位で確定した4個のSlider TextBox、UI-3第6単位で確定したTrigger Mode ComboBox／PopupMenu、およびUI-3第7単位で確定したNote Duration Referenceの静的文字を除くUI全体のフォントサイズ（次の動的実装単位で追加するNote Duration Reference音価選択ComboBoxとPopupMenuを含む）
 - Note Duration Referenceの音価選択ComboBoxおよびそのPopupMenuの最終外観
-- UI-3第2単位で確定したメインパネル外枠、縦区切り線、およびOPENインジケーター枠、UI-3第4単位で確定したロータリーノブの背景円弧、値円弧、およびポインター、UI-3第5単位で確定したSlider TextBoxの通常枠および編集focus枠、ならびにUI-3第6単位で確定したTrigger Mode ComboBoxの枠およびPopupMenuの外枠を除く線幅（Note Duration Referenceパネルおよび音価選択ComboBoxを含む）
+- UI-3第2単位で確定したメインパネル外枠、縦区切り線、およびOPENインジケーター枠、UI-3第4単位で確定したロータリーノブの背景円弧、値円弧、およびポインター、UI-3第5単位で確定したSlider TextBoxの通常枠および編集focus枠、ならびにUI-3第6単位で確定したTrigger Mode ComboBoxの枠およびPopupMenuの外枠を除く線幅（次の動的実装単位で追加するNote Duration Reference音価選択ComboBoxを含む）
 - 発光インジケーターの輝度
 - OPEN点灯時のグローの正確な強さ
 - OPENインジケーターの最小表示時間
@@ -1684,8 +1912,8 @@ Manufacturer CodeとPlugin Codeは大文字・小文字を含めて、上記の4
 - IsDebugの正確な定義場所
 - 独自ノブ操作マッピングの詳細
 - Note Duration Referenceパネルの角丸半径
-- Note Duration Referenceの音価選択ComboBoxと参照表示の正確な内部座標
-- Note Duration Referenceの具体的なComponent構造
+- 次の動的実装単位で中央の静的音価領域を置き換えるNote Duration Reference音価選択ComboBoxの内側余白、矢印領域、および内部座標
+- Note Duration Referenceの具体的なComponent構造（UI-3第7単位の静的表示および次の動的実装単位を含む）
 - BPM値と取得可否のスレッドセーフな一時保存に使用する具体的な型
 - 実装後の視認性確認で調整する細部
 - JUCEライセンス条件と配布形態の最終確認
