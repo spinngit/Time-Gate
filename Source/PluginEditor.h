@@ -14,8 +14,33 @@ public:
     void resized() override;
 
 private:
+    struct Palette final
+    {
+        [[maybe_unused]] inline static const juce::Colour wholeBackground { 0xFF242628 };
+        [[maybe_unused]] inline static const juce::Colour panel { 0xFF2E3134 };
+        [[maybe_unused]] inline static const juce::Colour valueAndComboBoxInterior { 0xFF17191B };
+        [[maybe_unused]] inline static const juce::Colour borderAndSeparator { 0xFF565B61 };
+        [[maybe_unused]] inline static const juce::Colour primaryText { 0xFFECEDEF };
+        [[maybe_unused]] inline static const juce::Colour secondaryText { 0xFFA6ABB1 };
+        [[maybe_unused]] inline static const juce::Colour orangeAccent { 0xFFF29A2E };
+        [[maybe_unused]] inline static const juce::Colour orangeHover { 0xFFFFAE42 };
+        [[maybe_unused]] inline static const juce::Colour& openOff { wholeBackground };
+        [[maybe_unused]] inline static const juce::Colour openOn { 0xFFFFAD56 };
+    };
+
     class TimeGateLookAndFeel final : public juce::LookAndFeel_V4
     {
+    };
+
+    class ContentComponent final : public juce::Component
+    {
+    public:
+        ContentComponent() = default;
+
+        void paint (juce::Graphics& graphics) override;
+
+    private:
+        JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (ContentComponent)
     };
 
     class SafeTextSlider final : public juce::Slider
@@ -49,7 +74,7 @@ private:
 
     TimeGateAudioProcessor& processor;
     TimeGateLookAndFeel timeGateLookAndFeel;
-    juce::Component contentComponent;
+    ContentComponent contentComponent;
 
     SafeTextSlider thresholdSlider { SafeTextSlider::ParameterType::threshold };
     SafeTextSlider openTimeSlider { SafeTextSlider::ParameterType::time };

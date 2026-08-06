@@ -11,6 +11,7 @@ constexpr auto maximumWidth = 1920;
 constexpr auto maximumHeight = 1080;
 constexpr auto textBoxWidth = 113;
 constexpr auto textBoxHeight = 30;
+constexpr auto foundationLineWidth = 1.0f;
 
 constexpr auto thresholdParameterId = "threshold";
 constexpr auto openTimeParameterId = "openTime";
@@ -54,6 +55,21 @@ void configureLabel (juce::Label& label, const juce::String& text)
 }
 }
 
+void TimeGateAudioProcessorEditor::ContentComponent::paint (juce::Graphics& graphics)
+{
+    const auto mainPanelBounds = juce::Rectangle<float> (24.0f, 24.0f, 912.0f, 492.0f);
+
+    graphics.fillAll (Palette::wholeBackground);
+
+    graphics.setColour (Palette::panel);
+    graphics.fillRect (mainPanelBounds);
+
+    graphics.setColour (Palette::borderAndSeparator);
+    graphics.drawRect (mainPanelBounds, foundationLineWidth);
+    graphics.drawLine (256.0f, 24.0f, 256.0f, 516.0f, foundationLineWidth);
+    graphics.drawLine (560.0f, 24.0f, 560.0f, 516.0f, foundationLineWidth);
+}
+
 TimeGateAudioProcessorEditor::SafeTextSlider::SafeTextSlider (ParameterType parameterTypeToUse)
     : parameterType (parameterTypeToUse)
 {
@@ -90,10 +106,10 @@ TimeGateAudioProcessorEditor::OpenIndicatorComponent::OpenIndicatorComponent()
 void TimeGateAudioProcessorEditor::OpenIndicatorComponent::paint (juce::Graphics& graphics)
 {
     const auto bounds = getLocalBounds().toFloat();
-    graphics.setColour (juce::Colour::fromRGB (45, 45, 45));
+    graphics.setColour (Palette::openOff);
     graphics.fillRect (bounds);
-    graphics.setColour (juce::Colour::fromRGB (85, 85, 85));
-    graphics.drawRect (bounds, 1.0f);
+    graphics.setColour (Palette::borderAndSeparator);
+    graphics.drawRect (bounds, foundationLineWidth);
 }
 
 TimeGateAudioProcessorEditor::TimeGateAudioProcessorEditor (TimeGateAudioProcessor& processorToUse)
@@ -174,7 +190,7 @@ TimeGateAudioProcessorEditor::~TimeGateAudioProcessorEditor()
 
 void TimeGateAudioProcessorEditor::paint (juce::Graphics& graphics)
 {
-    graphics.fillAll (juce::Colour::fromRGB (38, 38, 38));
+    graphics.fillAll (Palette::wholeBackground);
 }
 
 void TimeGateAudioProcessorEditor::resized()
