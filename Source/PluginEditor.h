@@ -137,7 +137,7 @@ private:
     juce::Label dryWetLabel;
     juce::Label triggerModeLabel;
     juce::Label noteDurationReferenceLabel;
-    juce::Label noteDurationValueLabel;
+    juce::ComboBox noteDurationValueComboBox;
     juce::Label noteDurationTimingLabel;
     OpenIndicatorComponent openIndicator;
 

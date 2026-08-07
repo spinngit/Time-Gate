@@ -21,6 +21,17 @@ constexpr auto comboBoxChevronLineWidth = 1.5f;
 constexpr auto comboBoxFontHeight = 16.0f;
 constexpr auto popupMenuBorderSize = 1;
 constexpr auto noteDurationUpdateIntervalMs = 500;
+constexpr auto wholeNoteDurationItemId = 1;
+constexpr auto halfNoteDurationItemId = 2;
+constexpr auto quarterNoteDurationItemId = 3;
+constexpr auto eighthNoteDurationItemId = 4;
+constexpr auto twelfthNoteDurationItemId = 5;
+constexpr auto sixteenthNoteDurationItemId = 6;
+constexpr auto wholeNoteMillisecondsPerMinute = 240000.0;
+constexpr auto halfNoteMillisecondsPerMinute = 120000.0;
+constexpr auto quarterNoteMillisecondsPerMinute = 60000.0;
+constexpr auto eighthNoteMillisecondsPerMinute = 30000.0;
+constexpr auto twelfthNoteMillisecondsPerMinute = 20000.0;
 constexpr auto sixteenthNoteMillisecondsPerMinute = 15000.0;
 
 constexpr auto thresholdParameterId = "threshold";
@@ -28,6 +39,28 @@ constexpr auto openTimeParameterId = "openTime";
 constexpr auto lockoutTimeParameterId = "lockoutTime";
 constexpr auto dryWetParameterId = "dryWet";
 constexpr auto triggerModeParameterId = "triggerMode";
+
+double getNoteDurationMillisecondsPerMinute (int selectedItemId) noexcept
+{
+    switch (selectedItemId)
+    {
+        case wholeNoteDurationItemId:
+            return wholeNoteMillisecondsPerMinute;
+        case halfNoteDurationItemId:
+            return halfNoteMillisecondsPerMinute;
+        case quarterNoteDurationItemId:
+            return quarterNoteMillisecondsPerMinute;
+        case eighthNoteDurationItemId:
+            return eighthNoteMillisecondsPerMinute;
+        case twelfthNoteDurationItemId:
+            return twelfthNoteMillisecondsPerMinute;
+        case sixteenthNoteDurationItemId:
+            return sixteenthNoteMillisecondsPerMinute;
+        default:
+            jassertfalse;
+            return sixteenthNoteMillisecondsPerMinute;
+    }
+}
 
 void configureSlider (juce::Slider& slider,
                       juce::AudioProcessorValueTreeState& state,
@@ -531,6 +564,21 @@ TimeGateAudioProcessorEditor::TimeGateAudioProcessorEditor (TimeGateAudioProcess
                                    Palette::primaryText);
     contentComponent.addAndMakeVisible (triggerModeComboBox);
 
+    noteDurationValueComboBox.addItem ("1", wholeNoteDurationItemId);
+    noteDurationValueComboBox.addItem ("1/2", halfNoteDurationItemId);
+    noteDurationValueComboBox.addItem ("1/4", quarterNoteDurationItemId);
+    noteDurationValueComboBox.addItem ("1/8", eighthNoteDurationItemId);
+    noteDurationValueComboBox.addItem ("1/12", twelfthNoteDurationItemId);
+    noteDurationValueComboBox.addItem ("1/16", sixteenthNoteDurationItemId);
+    noteDurationValueComboBox.setColour (juce::ComboBox::textColourId,
+                                         Palette::primaryText);
+    noteDurationValueComboBox.setSelectedId (sixteenthNoteDurationItemId,
+                                             juce::dontSendNotification);
+    noteDurationValueComboBox.onChange = [this]
+    {
+        updateNoteDurationReference();
+    };
+
     configureLabel (thresholdLabel, "Threshold", Palette::secondaryText);
     configureLabel (openTimeLabel, "Open Time", Palette::secondaryText);
     configureLabel (lockoutTimeLabel, "Lockout Time", Palette::secondaryText);
@@ -539,15 +587,11 @@ TimeGateAudioProcessorEditor::TimeGateAudioProcessorEditor (TimeGateAudioProcess
     configureLabel (noteDurationReferenceLabel,
                     "Note Duration Reference",
                     Palette::secondaryText);
-    configureLabel (noteDurationValueLabel, "1/16", Palette::primaryText);
     configureLabel (noteDurationTimingLabel,
                     "--.-- ms / ---.-- BPM",
                     Palette::primaryText);
 
     noteDurationReferenceLabel.setJustificationType (juce::Justification::centredLeft);
-    noteDurationValueLabel.setFont (
-        noteDurationValueLabel.getFont().withHeight (16.0f));
-    noteDurationValueLabel.setJustificationType (juce::Justification::centred);
     noteDurationTimingLabel.setJustificationType (juce::Justification::centredLeft);
 
     contentComponent.addAndMakeVisible (thresholdLabel);
@@ -556,14 +600,14 @@ TimeGateAudioProcessorEditor::TimeGateAudioProcessorEditor (TimeGateAudioProcess
     contentComponent.addAndMakeVisible (dryWetLabel);
     contentComponent.addAndMakeVisible (triggerModeLabel);
     contentComponent.addAndMakeVisible (noteDurationReferenceLabel);
-    contentComponent.addAndMakeVisible (noteDurationValueLabel);
+    contentComponent.addAndMakeVisible (noteDurationValueComboBox);
     contentComponent.addAndMakeVisible (noteDurationTimingLabel);
     contentComponent.addAndMakeVisible (openIndicator);
 
     thresholdSlider.setBounds (95, 202, 113, 138);
     thresholdLabel.setBounds (76, 349, 150, 24);
     openIndicator.setBounds (301, 99, 208, 208);
-    triggerModeComboBox.setBounds (305, 356, 199, 29);
+    triggerModeComboBox.setBounds (305, 353, 199, 36);
     triggerModeLabel.setBounds (305, 398, 199, 24);
     openTimeSlider.setBounds (604, 95, 113, 137);
     openTimeLabel.setBounds (594, 238, 134, 24);
@@ -572,7 +616,7 @@ TimeGateAudioProcessorEditor::TimeGateAudioProcessorEditor (TimeGateAudioProcess
     dryWetSlider.setBounds (783, 199, 113, 143);
     dryWetLabel.setBounds (773, 349, 130, 24);
     noteDurationReferenceLabel.setBounds (272, 468, 210, 28);
-    noteDurationValueLabel.setBounds (520, 464, 129, 36);
+    noteDurationValueComboBox.setBounds (520, 464, 129, 36);
     noteDurationTimingLabel.setBounds (665, 468, 200, 28);
 
     thresholdAttachment = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (
@@ -602,6 +646,7 @@ TimeGateAudioProcessorEditor::TimeGateAudioProcessorEditor (TimeGateAudioProcess
 TimeGateAudioProcessorEditor::~TimeGateAudioProcessorEditor()
 {
     stopTimer();
+    noteDurationValueComboBox.hidePopup();
     triggerModeComboBox.hidePopup();
     contentComponent.setLookAndFeel (nullptr);
 }
@@ -618,7 +663,9 @@ void TimeGateAudioProcessorEditor::updateNoteDurationReference()
 
     if (std::isfinite (bpm) && bpm > 0.0)
     {
-        const auto milliseconds = sixteenthNoteMillisecondsPerMinute / bpm;
+        const auto millisecondsPerMinute = getNoteDurationMillisecondsPerMinute (
+            noteDurationValueComboBox.getSelectedId());
+        const auto milliseconds = millisecondsPerMinute / bpm;
 
         if (std::isfinite (milliseconds))
         {

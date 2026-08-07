@@ -1,6 +1,6 @@
 # Time Gate Plugin Specification
 
-- 文書状態: Draft 0.20
+- 文書状態: Draft 0.21
 - プラグイン名: Time Gate
 - 対象: Windows x64 / VST3 / Ableton Live
 - 実装技術: C++ / JUCE / CMake
@@ -8,6 +8,7 @@
 
 ## 変更履歴
 
+- Draft 0.21: UI-3第9単位「音価選択ComboBox／PopupMenuと6音価の切り替え」について、中央の音価選択をTrigger Mode ComboBoxと同じ箱型外観とし、既存`TimeGateLookAndFeel`のComboBox／PopupMenu描画を再利用すること、中央bounds`520, 464, 129, 36`と横1行レイアウトを維持すること、6音価と各換算式、初期選択`1/16`、選択直後の即時再計算、およびBPM追従用500 ms Timerの継続を確定。音価選択はEditorローカル状態だけで保持し、新規Editor生成時だけ`1/16`へ初期化し、同一Editorのhide／showでは現在選択を維持する。APVTS、DAW Automation、Plugin state、Open Time／Lockout Timeへの転送、およびテンポ同期の対象にはしない。Ableton Live受入れ中の外観調整として、Trigger Mode ComboBoxの960×540基準boundsを`305, 353, 199, 36`へ変更し、x座標と従来幅`199 logical px`を維持したままNDR音価選択ComboBoxと高さ`36 logical px`へ統一する。両ComboBoxのPopupMenu項目高は既存JUCE／LookAndFeelの標準挙動に従い、専用の抑制または固定処理を追加しない。高さ統一後のWindows x64 Release再ビルドは警告0・エラー0で成功し、VST3を`S:\VST3\SpinnageFactory`へ再配置した。ユーザーがAbleton Live上で960×540および640×360の最終外観と機能を手動確認し、第8単位で未確認だった640×360の動的NDR表示を含めて合格と判定したため、第9単位を正式完了とする。次工程はUI-3第10単位「OPENインジケーターの動的連動」とする
 - Draft 0.20: UI-3第8単位「BPM取得と固定1/16 Note Duration Referenceの動的表示」について、Windows x64 Releaseビルドが最終警告0・エラー0で成功し、ユーザーがAbleton Live上で手動受入れを実施。`124.00 BPM`で`120.97 ms / 124.00 BPM`、`100.00 BPM`への変更後に`150.00 ms / 100.00 BPM`へ正常追従すること、500 ms周期を参照表示の正式な更新速度とすること、UI再表示時に最新BPMが直ちに表示され、古い124 BPM表示または静的テスト値が残らないこと、および既存NDR外観・既存コントロール・APVTS／Automation／状態保存・ゲートDSP・CMake・JUCEに回帰または変更がないことを受入れ、第8単位を正式完了。次工程をUI-3第9単位「音価選択ComboBox／PopupMenuと6音価の切り替え」とする
 - Draft 0.19: UI-3第8単位を固定音価`1/16`のBPM動的連動だけに限定し、固定JUCEの`AudioProcessor::getPlayHead()`、`AudioPlayHead::getPosition()`、`PositionInfo::getBpm()`を用いた1ブロック1回のBPM取得、単一`std::atomic<double>`とquiet NaNによるAudio ThreadからMessage Threadへの共有、Editor生成直後の即時表示更新、Editor所有の500 ms Timer、停止中に`processBlock()`が呼ばれない場合の最終共有状態保持、およびBPM取得不能表示を確定。受入れ済みの横1行レイアウトと左ラベル`Note Duration Reference`を維持し、音価選択を通常のComboBox／PopupMenuとしてUI-3第9単位へ、OPENインジケーターの動的連動をUI-3第10単位へ分割。第10単位の点灯色`#FFAD56`、輝度ブーストなし、グローなし、UI上の最小点灯表示時間`100 ms`、およびDSP時間へ影響させない表示保持を確定し、残る未決事項を内部通知・時刻管理・短いOPENイベントの取りこぼし防止方式へ限定
 - Draft 0.18: UI-3第7単位のNote Duration Reference静的外観とレイアウトについて、ユーザーがAbleton Live上で`960 × 540`および`640 × 360`の表示と既存コントロール操作を手動確認し、横1行のNDR表示、主要UIの上方移動、外周・区切り・背景、APVTS Attachmentおよび各操作に回帰がないことを受入れ。動的NDR機能とOPENインジケーター連動は引き続き別工程とし、UI-3第7単位を正式完了
@@ -730,8 +731,8 @@ UI-3内のNote Duration ReferenceおよびOPENインジケーターは、次の�
 
 1. UI-3第7単位: Note Duration Referenceの静的外観とレイアウト（完了済み）
 2. UI-3第8単位: 固定音価`1/16`のBPM取得、ms換算、および動的表示（完了済み）
-3. UI-3第9単位: 音価選択ComboBox／PopupMenuと6音価の切り替え（次工程）
-4. UI-3第10単位: OPENインジケーターのDSP連動とUI上の最小`100 ms`点灯保持
+3. UI-3第9単位: 音価選択ComboBox／PopupMenuと6音価の切り替え（完了済み）
+4. UI-3第10単位: OPENインジケーターのDSP連動とUI上の最小`100 ms`点灯保持（次工程）
 
 ## 16. 通常UIの構成とレイアウト
 
@@ -799,7 +800,7 @@ scale = H / 540
 | Threshold | ロータリー操作部 | `100, 240, 100, 100` |  |
 | Threshold | パラメータ名ラベル | `76, 349, 150, 24` | Threshold |
 | OPENインジケーター | 表示専用矩形 | `301, 99, 208, 208` |  |
-| Trigger Mode | ComboBox | `305, 356, 199, 29` |  |
+| Trigger Mode | ComboBox | `305, 353, 199, 36` |  |
 | Trigger Mode | パラメータ名ラベル | `305, 398, 199, 24` | Trigger Mode |
 | Open Time | 数値表示欄 | `604, 95, 113, 30` |  |
 | Open Time | ロータリー操作部 | `611, 132, 100, 100` |  |
@@ -812,7 +813,7 @@ scale = H / 540
 | Dry/Wet | パラメータ名ラベル | `773, 349, 130, 24` | Dry/Wet |
 | Note Duration Reference | 背景領域 | `24, 449, 912, 67` |  |
 | Note Duration Reference | 左ラベル領域 | `272, 468, 210, 28` | Note Duration Reference |
-| Note Duration Reference | 音価領域 | `520, 464, 129, 36` | 1/16 |
+| Note Duration Reference | 音価領域／第9単位ComboBox | `520, 464, 129, 36` | 初期選択 1/16 |
 | Note Duration Reference | 参照表示領域 | `665, 468, 200, 28` | UI-3第7単位の静的表示例は120.97 ms / 124.00 BPM |
 
 - OPENインジケーターには操作部、文字、ラベルを重ねない。動作は第17節を維持し、UI上の最小点灯表示時間は`100 ms`とする
@@ -820,6 +821,9 @@ scale = H / 540
 - 音価の選択肢、初期値、換算方法、表示書式は第18節を維持する
 - 各ロータリーパラメータは、数値欄を上、ノブを中央、パラメータ名を下に配置する
 - Trigger ModeはComboBoxを上、パラメータ名を下に配置する
+- Draft 0.21のUI-3第9単位受入れ中調整では、Trigger Mode ComboBoxのx座標`305`と従来幅`199 logical px`を維持し、高さだけをNDR音価選択ComboBoxと同じ`36 logical px`へ変更する
+- Trigger Mode ComboBoxの変更前の垂直中心`370.5`を完全に維持する整数boundsはないため、等距離の`y = 352`と`y = 353`のうち通常の四捨五入に合う`y = 353`を使用し、変更後の垂直中心を`371.0`とする
+- NDR音価選択ComboBoxのboundsは`520, 464, 129, 36`のまま変更しない
 - Draft 0.16では、Open Time／Lockout Time縦列の6要素をDraft 0.15の座標から一律`20 logical px`上方へ移動した
 - Draft 0.17では、残る主要UIであるThreshold一式、OPENインジケーター、Trigger Mode一式、およびDry/Wet一式の9要素をDraft 0.16の座標から一律`20 logical px`上方へ移動する
 - Draft 0.17で移動する9要素は、各要素の`x`、`width`、`height`を変更せず、`y`だけを`20 logical px`減らす。各UIグループ内部の並び順、要素間の距離、および視覚的なまとまりを維持する
@@ -946,12 +950,12 @@ UI-3第8単位の固定音価は`1/16`とする。UI-3第9単位の初期選択�
 計算基準は以下とする。
 
 - 四分音符の長さ（ms） = 60000.0 / BPM
-- 1 = 四分音符長 × 4
-- 1/2 = 四分音符長 × 2
-- 1/4 = 四分音符長
-- 1/8 = 四分音符長 × 0.5
-- 1/12 = 四分音符長 ÷ 3
-- 1/16 = 四分音符長 × 0.25
+- 1 = 四分音符長 × 4 = 240000.0 / BPM
+- 1/2 = 四分音符長 × 2 = 120000.0 / BPM
+- 1/4 = 四分音符長 = 60000.0 / BPM
+- 1/8 = 四分音符長 × 0.5 = 30000.0 / BPM
+- 1/12 = 四分音符長 ÷ 3 = 20000.0 / BPM
+- 1/16 = 四分音符長 × 0.25 = 15000.0 / BPM
 - UI-3第8単位の固定`1/16`の長さ（ms） = 15000.0 / BPM
 - 124 BPMの場合、固定`1/16`は`120.97 ms / 124.00 BPM`と表示する
 
@@ -966,7 +970,8 @@ UI-3第8単位の固定音価は`1/16`とする。UI-3第9単位の初期選択�
 - 音価を選んでもOpen TimeとLockout Timeの値を変更しない
 - 時間値を音価へスナップしない
 - テンポ同期モードとして扱わない
-- プラグインUIを開いたときは`1/16`から開始する
+- 新しいEditorが生成されたときだけ、音価選択を`1/16`から開始する
+- 同一Editorインスタンスがhide／showされただけの場合は、その時点の音価選択を維持する
 - `processBlock()`で観測され、Processorのatomicへ共有されたBPM変更およびテンポオートメーションへ追従する
 - BPM取得不能時にゼロ除算を起こさない
 
@@ -1016,7 +1021,7 @@ Audio ThreadとMessage Threadの境界では、次を守る。
 - Message ThreadからPlayHeadを取得しない
 - `processBlock()`が再開した時点でBPMが取得不能または無効なら、そのブロックでquiet NaNへ更新する
 
-#### Editor生成直後と500 ms更新
+#### Editor生成直後、音価変更直後、および500 ms更新
 
 - 500 ms周期の`Timer`はEditorが所有する
 - Editor生成時は、最初のTimer callbackを待たず、Processorのatomicを一度直ちに読み取る
@@ -1028,6 +1033,8 @@ Audio ThreadとMessage Threadの境界では、次を守る。
 - Editorを再度開いた場合も、Processorが保持する最新状態をTimer開始前に直ちに表示する
 - Editorの構築完了後に、UI-3第7単位の静的テスト文字列`120.97 ms / 124.00 BPM`が古い値として残った状態にしない
 - その後は500 msごとにatomicを読み、UI-3第8単位では固定`1/16`、UI-3第9単位では現在選択中の音価について表示を再計算する
+- UI-3第9単位では、音価選択ComboBoxの変更通知から既存の表示更新処理を直ちに呼び、次の500 ms Timer callbackを待たずに現在選択中の音価へ再計算する
+- 500 ms Timerは音価変更後も停止または再開せず、Processorから共有されるBPM変更への追従用として従来どおり継続する
 - 最終表示文字列が前回から変化した場合だけ、参照表示Labelを更新して再描画する
 - Ableton Liveの停止中に`processBlock()`が継続し、有効なBPMが提供される場合は、次の500 ms更新周期で表示と換算が追従することを受入れ条件とする
 
@@ -1115,21 +1122,38 @@ UI-3第8単位は、固定音価`1/16`のBPM動的連動だけを実装し、202
 - ゲートDSP、状態機械、ゲート時間、または音声出力の変更
 - 現在のNDRのbounds、背景色、枠、区切り線、フォント、文字色、横1行レイアウト、またはその他の既存外観の変更
 
-### UI-3第9単位の音価選択（次工程）
+### UI-3第9単位の音価選択（完了済み）
 
-次工程のUI-3第9単位では、中央の固定`1/16`表示を通常のComboBox／PopupMenuによるプルダウンへ置き換え、6音価を切り替えられるようにする。
+UI-3第9単位では、中央の固定`1/16`表示を通常のComboBox／PopupMenuによるプルダウンへ置き換え、6音価を切り替えられるようにする。
 
 - 特殊な独自選択Componentは使用しない
-- 既存UI-3のLookAndFeel方針を使用する
-- 選択肢は`1`、`1/2`、`1/4`、`1/8`、`1/12`、`1/16`の6音価だけとする
+- 新規LookAndFeelクラスを作成せず、既存`TimeGateLookAndFeel`のComboBox／PopupMenu描画を再利用する
+- 閉じた音価選択ComboBoxとPopupMenuは、Trigger Mode ComboBox／PopupMenuと同じ箱型外観、既存Palette、および状態表示を使用する
+- NDRだけのための新色を追加しない
+- 音価選択ComboBoxの960×540基準boundsは、現在の中央音価領域と同じ`x = 520, y = 464, width = 129, height = 36`とする
+- 左ラベル、音価選択ComboBox、および右の参照表示からなる既存の横1行レイアウトと各要素間隔を変更しない
+- Ableton Live受入れ中調整として、Trigger Mode ComboBoxは`x = 305, y = 353, width = 199, height = 36`とし、x座標と従来幅を維持したままNDR音価選択ComboBoxと高さ`36 logical px`へ統一する
+- NDR音価選択ComboBoxのbounds`520, 464, 129, 36`は変更しない
+- 両ComboBoxのPopupMenu項目高は現在boundsと既存JUCE／LookAndFeelの標準挙動を使用し、項目高の変化を抑制する専用処理または個別の固定処理を追加しない
+- 選択肢は`1`、`1/2`、`1/4`、`1/8`、`1/12`、`1/16`の6音価だけとし、この順序で表示する
 - 初期選択は`1/16`とする
+- 6音価の換算式は、`1`を`240000.0 / BPM`、`1/2`を`120000.0 / BPM`、`1/4`を`60000.0 / BPM`、`1/8`を`30000.0 / BPM`、`1/12`を`20000.0 / BPM`、`1/16`を`15000.0 / BPM`とする
 - 選択中の音価だけを現在の未丸めBPMから換算して右の参照表示へ反映する
+- 音価変更時は既存の表示更新処理を直ちに呼び、次の500 ms Timer callbackを待たずに右の参照表示を再計算する
+- 500 ms Timerは、音価変更後もProcessorから共有されるBPM変更への追従用として継続する
+- BPM取得不能中に音価を変更した場合は`--.-- ms / ---.-- BPM`を維持し、後で有効なBPMを取得したときは、その時点で選択中の音価を使用して次のTimer更新時に再計算する
+- 音価選択はEditorローカル状態だけで保持し、Processorへ保存しない
+- 新しいEditorが生成されたときだけ初期値`1/16`を選択する
+- 同一Editorインスタンスがhide／showされただけの場合は、その時点の選択を維持する
 - 音価選択ComboBoxをAPVTSパラメータにしない
+- 音価選択ComboBox用のAPVTS Attachmentを作成しない
 - DAW Automation対象にしない
-- DAWプロジェクト保存対象にしない
+- Plugin stateおよびDAWプロジェクト保存対象にしない
 - 音価選択によってOpen TimeまたはLockout Timeを変更しない
+- 時間値を選択音価へスナップせず、テンポ同期モードとして扱わない
+- Trigger Mode固有のAPVTS Attachment、項目、選択処理、およびDSP処理を音価選択へ再利用しない
 
-通常のComboBox／PopupMenuを使用すること、6音価、初期選択、および既存LookAndFeel方針は確定済みとする。細かなbounds、文字余白、矢印領域、および内部座標は第8単位の未決事項に含めず、第9単位の実装前監査で現在のNDRレイアウトを基に確認する。
+上記の外観、bounds、PopupMenuの標準挙動、6音価、換算式、初期選択、即時更新、Timer継続、およびEditorローカル状態の扱いには未決事項を残さない。高さ統一後のWindows x64 Release再ビルドとAbleton Live最終受入れは完了しており、本単位を正式完了とする。次工程はUI-3第10単位「OPENインジケーターの動的連動」とする。
 
 ## 19. UI描画方針
 
@@ -1465,7 +1489,7 @@ UI-3第6単位では、既存の`triggerModeComboBox`と、同ComboBoxから開�
 - フォントのウェイトおよびスタイルはRegular／plainとする
 - 960×540における基準フォント高は`16.0 logical px`とする
 - 通常文字色は`Palette::primaryText`とし、実際の色は`#ECEDEF`とする
-- 項目高は`29.0 logical px`とする
+- UI-3第6単位の受入れ時点の項目高は`29.0 logical px`である。Draft 0.21のUI-3第9単位受入れ中調整後は、両ComboBoxの高さ`36 logical px`と既存JUCE／LookAndFeelの標準挙動に従い、Trigger Modeだけを`29.0 logical px`へ固定する専用処理は追加しない
 - 項目は`SHOT`、`RETRIG`の2項目とし、順序は`SHOT`、`RETRIG`とする
 - hover／highlight背景色は`Palette::orangeHover`とし、実際の色は`#FFAE42`とする
 - hover／highlight文字色は`Palette::valueAndComboBoxInterior`とし、実際の色は`#17191B`とする
@@ -1990,21 +2014,91 @@ Draft 0.19に基づくUI-3第8単位「BPM取得と固定1/16 Note Duration Refe
 - ゲートDSP、状態機械、ゲート時間、および音声出力に動作変更がなかった
 - CMakeおよびJUCEに変更がなかった
 
-本受入れでは`640 × 360`表示を確認していないため、UI-3第8単位について同サイズを受入れ済みとは記録しない。
+本受入れ時点では`640 × 360`表示を確認していなかったため、UI-3第8単位について同サイズを受入れ済みとは記録しなかった。その後、UI-3第9単位のAbleton Live最終受入れで`640 × 360`におけるBPM動的表示を含むNDR全体を確認し、この未確認項目は確認済みとなった。
 
 以上の確認項目はすべて合格とし、UI-3第8単位「BPM取得と固定1/16 Note Duration Referenceの動的表示」は正式完了とする。次工程はUI-3第9単位「音価選択ComboBox／PopupMenuと6音価の切り替え」とする。
 
-### UI-3第9単位の受入れ条件（次工程）
+### UI-3第9単位の受入れ条件（完了済み）
 
 - 中央の固定音価領域が通常のComboBox／PopupMenuによるプルダウンへ置き換わる
-- 特殊な独自選択Componentを使用せず、既存UI-3のLookAndFeel方針を使用する
+- 特殊な独自選択Componentまたは新規LookAndFeelクラスを使用せず、既存`TimeGateLookAndFeel`によってTrigger Mode ComboBox／PopupMenuと同じ箱型外観になる
+- NDRだけのための新色が追加されていない
+- 音価選択ComboBoxのboundsが`520, 464, 129, 36`であり、既存の横1行レイアウトが維持される
+- Trigger Mode ComboBoxのboundsが`305, 353, 199, 36`であり、x座標と従来幅`199 logical px`を維持したままNDR音価選択ComboBoxと高さ`36 logical px`へ統一される
+- 両ComboBoxのPopupMenu項目高に専用の抑制または個別の固定処理がなく、既存JUCE／LookAndFeelの標準挙動を使用する
 - 選択肢が`1`、`1/2`、`1/4`、`1/8`、`1/12`、`1/16`の6音価だけである
 - 初期選択が`1/16`である
 - 換算時間と参照BPMは読み取り専用で、音価選択ComboBoxだけがパネル内で操作可能である
-- 音価変更に応じて、表示用に丸める前のBPMから正しい値へ更新される
+- `1`、`1/2`、`1/4`、`1/8`、`1/12`、`1/16`が、それぞれ`240000.0 / BPM`、`120000.0 / BPM`、`60000.0 / BPM`、`30000.0 / BPM`、`20000.0 / BPM`、`15000.0 / BPM`で換算される
+- 音価変更直後に、次の500 ms Timer callbackを待たず、表示用に丸める前のBPMから正しい値へ更新される
+- 500 ms Timerが、音価変更後もBPM追従用として継続する
+- BPM取得不能中に音価を変更しても`--.-- ms / ---.-- BPM`を維持し、BPM再取得後はその時点で選択中の音価を使って再計算される
+- 音価選択がEditorローカル状態だけで保持され、新しいEditor生成時だけ`1/16`へ初期化される
+- 同一Editorインスタンスのhide／showでは、その時点の選択が維持される
 - 音価選択がOpen Timeを変更しない
 - 音価選択がLockout Timeを変更しない
 - 音価選択がAPVTS、DAW Automation、および状態保存の対象にならない
+- 音価選択がテンポ同期モードとして扱われない
+
+#### 2026-08-07 Windows x64 Release／Ableton Live最終受入れ結果
+
+高さ統一後のUI-3第9単位「音価選択ComboBox／PopupMenuと6音価の切り替え」について、Windows x64 Release再ビルド、VST3再配置、およびユーザーによるAbleton Live上の手動受入れを実施した。Codexは本最終受入れでAbleton Liveを起動または操作していない。
+
+実装・機能受入れ結果は以下のとおりとする。
+
+- NDR中央の静的`1/16` LabelがJUCEの通常のComboBoxへ置き換わった
+- 音価選択肢は`1`、`1/2`、`1/4`、`1/8`、`1/12`、`1/16`の6項目だけであり、この順序で表示された
+- 新規Editor生成時の初期選択が`1/16`だった
+- PopupMenuの項目順が仕様どおりだった
+- 現在選択中の項目へtickが表示された
+- hover／highlight表示が正常だった
+- Trigger Mode ComboBox／PopupMenuと同じ箱型の既存`TimeGateLookAndFeel`で表示された
+- 音価変更直後に500 ms Timerの次回callbackを待たず、右側表示が即時再計算された
+- 6音価すべての換算結果が確定式どおりだった
+- `1/12`を含め、各音価の換算が正常だった
+- 選択音価を維持したままAbleton LiveのBPM変更へ追従した
+- BPM表示はUI-3第8単位で受入れ済みの取得、未丸め値使用、500 ms追従、および小数点以下2桁表示を維持した
+- 音価選択はAPVTS、DAW Automation、およびPlugin stateの対象外だった
+- 音価選択からOpen TimeまたはLockout Timeへの値の転送がなかった
+- 音価選択はテンポ同期モードとして動作しなかった
+- 新規Editor生成時だけ音価選択が`1/16`へ初期化された
+- 同一Editorインスタンスでは、hide／showを含めて選択状態が維持された
+
+960×540の受入れ結果は以下のとおりとする。
+
+- ComboBoxの外観が正常だった
+- PopupMenuに6項目が仕様どおり表示された
+- 現在選択項目のtickが正常に表示された
+- hover／highlight表示が正常だった
+- PopupMenuが上方向へ正常に展開した
+- PopupMenuおよび各項目に見切れがなかった
+- NDRの横1行構成が維持された
+- 既存UIに外観上の回帰がなかった
+
+640×360の受入れ結果は以下のとおりとする。
+
+- ComboBoxの文字、枠、およびシェブロンが正常に表示された
+- `1/12`を含む全6項目が表示された
+- PopupMenuに見切れがなかった
+- tick、hover、およびhighlight表示が正常だった
+- NDRの横1行構成が維持された
+- BPM動的表示が正常だった
+- 既存UIに外観上の回帰がなかった
+
+この640×360受入れにより、UI-3第8単位の受入れ時点で未確認だった同サイズの動的NDR表示も確認済みとする。
+
+最終受入れ前の外観微調整と再検証結果は以下のとおりとする。
+
+- Trigger Mode ComboBoxのboundsを変更前の`305, 356, 199, 29`から最終値`305, 353, 199, 36`へ変更した
+- NDR音価選択ComboBoxのboundsは`520, 464, 129, 36`のまま維持した
+- 両ComboBoxの高さを`36 logical px`へ統一した
+- Trigger Mode ComboBoxの幅`199 logical px`とx座標`305`を維持した
+- PopupMenu項目高を固定する専用処理は追加しなかった
+- 高さ統一後のWindows x64 Release再ビルドは警告0、エラー0で成功した
+- Release VST3を`S:\VST3\SpinnageFactory`へ再配置した
+- ユーザーがAbleton Live上で高さ統一後の最終外観を確認し、合格と判定した
+
+以上の実装・機能、960×540、640×360、および高さ統一後の最終外観に関する確認項目はすべて合格とし、UI-3第9単位「音価選択ComboBox／PopupMenuと6音価の切り替え」を正式完了とする。次工程はUI-3第10単位「OPENインジケーターの動的連動」とする。第10単位の既存実装仕様は本受入れ記録では変更しない。
 
 ### UI-3第10単位の受入れ条件
 
@@ -2085,18 +2179,17 @@ Manufacturer CodeとPlugin Codeは大文字・小文字を含めて、上記の4
 - 通常UIにおけるOpen Time／Lockout Time各領域への正確なノブ可動域配分
 - 通常UIの時間操作マッピングでskew factorまたは区分マッピングのどちらを使用するか
 - 開発者用パネルを含むUIの正確なピクセルサイズ
-- UI-3第6単位で確定したTrigger Mode ComboBoxの左内側余白と右端の矢印領域、およびUI-3第7単位で確定したNote Duration Reference各静的内容領域の配置から生じる余白を除くUIの余白
-- UI-3第3単位で確定した5個の静的パラメータ名Label、UI-3第5単位で確定した4個のSlider TextBox、UI-3第6単位で確定したTrigger Mode ComboBox／PopupMenu、およびUI-3第7単位で確定したNote Duration Referenceの静的文字を除くUI全体のフォントサイズ
-- UI-3第2単位で確定したメインパネル外枠、縦区切り線、およびOPENインジケーター枠、UI-3第4単位で確定したロータリーノブの背景円弧、値円弧、およびポインター、UI-3第5単位で確定したSlider TextBoxの通常枠および編集focus枠、ならびにUI-3第6単位で確定したTrigger Mode ComboBoxの枠およびPopupMenuの外枠を除く線幅
+- UI-3第6単位で確定したTrigger Mode ComboBoxの左内側余白と右端の矢印領域、UI-3第7単位で確定したNote Duration Reference各静的内容領域の配置から生じる余白、およびUI-3第9単位で同じComboBox余白と確定boundsを使用するNDR音価選択を除くUIの余白
+- UI-3第3単位で確定した5個の静的パラメータ名Label、UI-3第5単位で確定した4個のSlider TextBox、UI-3第6単位で確定したTrigger Mode ComboBox／PopupMenu、UI-3第7単位で確定したNote Duration Referenceの静的文字、およびUI-3第9単位で同じLookAndFeelを使用するNDR音価選択ComboBox／PopupMenuを除くUI全体のフォントサイズ
+- UI-3第2単位で確定したメインパネル外枠、縦区切り線、およびOPENインジケーター枠、UI-3第4単位で確定したロータリーノブの背景円弧、値円弧、およびポインター、UI-3第5単位で確定したSlider TextBoxの通常枠および編集focus枠、UI-3第6単位で確定したTrigger Mode ComboBoxの枠およびPopupMenuの外枠、ならびにUI-3第9単位で同じLookAndFeelを使用するNDR音価選択ComboBoxの枠およびPopupMenuの外枠を除く線幅
 - IsDebugの正確な定義場所
 - 独自ノブ操作マッピングの詳細
-- UI-3第9単位で現在の中央音価領域を置き換えるNote Duration Reference音価選択ComboBoxの細かなbounds、文字余白、矢印領域、および内部座標。通常のComboBox／PopupMenuであること、6音価、初期選択`1/16`、および既存UI-3のLookAndFeel方針は確定済みであり、最終外観そのものを未決とはしない
 - UI-3第10単位でDSPからUIへOPENイベントを安全に伝える具体的方法
 - UI-3第10単位でUI表示を`100 ms`保持するTimerまたは時刻管理の具体的方法
 - UI-3第10単位で短いOPENイベントを取りこぼさない具体的方法
 - 実装後の視認性確認で調整する細部
 - JUCEライセンス条件と配布形態の最終確認
 
-UI-3第8単位のBPM共有型、取得不能表現、Timer周期、即時更新、停止中に`processBlock()`が呼ばれない場合の扱い、および固定`1/16`の換算・表示には未決事項を残さない。UI-3第10単位の点灯色、輝度、グロー、および最小表示時間も未決事項ではない。
+UI-3第8単位のBPM共有型、取得不能表現、Timer周期、即時更新、停止中に`processBlock()`が呼ばれない場合の扱い、および固定`1/16`の換算・表示には未決事項を残さない。UI-3第9単位の音価選択ComboBox／PopupMenu外観、bounds、6音価と換算式、初期選択、音価変更直後の即時更新、Timer継続、およびEditorローカル状態の扱いにも未決事項を残さない。UI-3第10単位の点灯色、輝度、グロー、および最小表示時間も未決事項ではない。
 
 上記に残した項目を推測で確定しないでください。
