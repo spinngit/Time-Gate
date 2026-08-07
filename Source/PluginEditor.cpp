@@ -5,12 +5,17 @@
 
 namespace
 {
+constexpr bool isDebug = false;
 constexpr auto referenceWidth = 960;
 constexpr auto referenceHeight = 540;
+constexpr auto developerPanelWidth = 540;
+constexpr auto debugReferenceWidth = referenceWidth + developerPanelWidth;
 constexpr auto minimumWidth = 640;
 constexpr auto minimumHeight = 360;
 constexpr auto maximumWidth = 1920;
 constexpr auto maximumHeight = 1080;
+constexpr auto debugMinimumWidth = 1000;
+constexpr auto debugMaximumWidth = 3000;
 constexpr auto textBoxWidth = 113;
 constexpr auto textBoxHeight = 30;
 constexpr auto foundationLineWidth = 1.0f;
@@ -483,6 +488,15 @@ void TimeGateAudioProcessorEditor::ContentComponent::paint (juce::Graphics& grap
     graphics.drawRect (mainPanelBounds, foundationLineWidth);
 }
 
+void TimeGateAudioProcessorEditor::DeveloperPanel::paint (juce::Graphics& graphics)
+{
+    const auto bounds = getLocalBounds().toFloat();
+    graphics.setColour (Palette::panel);
+    graphics.fillRect (bounds);
+    graphics.setColour (Palette::borderAndSeparator);
+    graphics.drawRect (bounds, foundationLineWidth);
+}
+
 TimeGateAudioProcessorEditor::SafeTextSlider::SafeTextSlider (ParameterType parameterTypeToUse)
     : parameterType (parameterTypeToUse)
 {
@@ -542,6 +556,10 @@ TimeGateAudioProcessorEditor::TimeGateAudioProcessorEditor (TimeGateAudioProcess
 
     addAndMakeVisible (contentComponent);
     contentComponent.setBounds (0, 0, referenceWidth, referenceHeight);
+
+    if constexpr (isDebug)
+        contentComponent.setSize (debugReferenceWidth, referenceHeight);
+
     contentComponent.setLookAndFeel (&timeGateLookAndFeel);
 
     configureSlider (thresholdSlider, state, thresholdParameterId, true);
@@ -616,6 +634,15 @@ TimeGateAudioProcessorEditor::TimeGateAudioProcessorEditor (TimeGateAudioProcess
     contentComponent.addAndMakeVisible (noteDurationTimingLabel);
     contentComponent.addAndMakeVisible (openIndicator);
 
+    if constexpr (isDebug)
+    {
+        contentComponent.addAndMakeVisible (developerPanel);
+        developerPanel.setBounds (referenceWidth,
+                                  0,
+                                  developerPanelWidth,
+                                  referenceHeight);
+    }
+
     thresholdSlider.setBounds (95, 202, 113, 138);
     thresholdLabel.setBounds (76, 349, 150, 24);
     openIndicator.setBounds (301, 99, 208, 208);
@@ -643,13 +670,31 @@ TimeGateAudioProcessorEditor::TimeGateAudioProcessorEditor (TimeGateAudioProcess
         state, triggerModeParameterId, triggerModeComboBox);
 
     setResizable (true, true);
-    setResizeLimits (minimumWidth, minimumHeight, maximumWidth, maximumHeight);
 
-    if (auto* boundsConstrainer = getConstrainer())
-        boundsConstrainer->setFixedAspectRatio (static_cast<double> (referenceWidth)
-                                               / static_cast<double> (referenceHeight));
+    if constexpr (isDebug)
+    {
+        setResizeLimits (debugMinimumWidth,
+                         minimumHeight,
+                         debugMaximumWidth,
+                         maximumHeight);
 
-    setSize (referenceWidth, referenceHeight);
+        if (auto* boundsConstrainer = getConstrainer())
+            boundsConstrainer->setFixedAspectRatio (
+                static_cast<double> (debugReferenceWidth)
+                / static_cast<double> (referenceHeight));
+
+        setSize (debugReferenceWidth, referenceHeight);
+    }
+    else
+    {
+        setResizeLimits (minimumWidth, minimumHeight, maximumWidth, maximumHeight);
+
+        if (auto* boundsConstrainer = getConstrainer())
+            boundsConstrainer->setFixedAspectRatio (static_cast<double> (referenceWidth)
+                                                   / static_cast<double> (referenceHeight));
+
+        setSize (referenceWidth, referenceHeight);
+    }
 
     const auto currentTimeMs = juce::Time::getMillisecondCounterHiRes();
     lastSeenOpenStartGeneration = processor.getOpenStartGenerationForUi();
@@ -728,7 +773,16 @@ void TimeGateAudioProcessorEditor::paint (juce::Graphics& graphics)
 
 void TimeGateAudioProcessorEditor::resized()
 {
-    const auto scale = static_cast<float> (getWidth())
-        / static_cast<float> (referenceWidth);
-    contentComponent.setTransform (juce::AffineTransform::scale (scale));
+    if constexpr (isDebug)
+    {
+        const auto scale = static_cast<float> (getWidth())
+            / static_cast<float> (debugReferenceWidth);
+        contentComponent.setTransform (juce::AffineTransform::scale (scale));
+    }
+    else
+    {
+        const auto scale = static_cast<float> (getWidth())
+            / static_cast<float> (referenceWidth);
+        contentComponent.setTransform (juce::AffineTransform::scale (scale));
+    }
 }

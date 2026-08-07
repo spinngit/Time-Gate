@@ -94,6 +94,17 @@ private:
         JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (ContentComponent)
     };
 
+    class DeveloperPanel final : public juce::Component
+    {
+    public:
+        DeveloperPanel() = default;
+
+        void paint (juce::Graphics& graphics) override;
+
+    private:
+        JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (DeveloperPanel)
+    };
+
     class SafeTextSlider final : public juce::Slider
     {
     public:
@@ -129,6 +140,7 @@ private:
     TimeGateAudioProcessor& processor;
     TimeGateLookAndFeel timeGateLookAndFeel;
     ContentComponent contentComponent;
+    DeveloperPanel developerPanel;
 
     SafeTextSlider thresholdSlider { SafeTextSlider::ParameterType::threshold };
     SafeTextSlider openTimeSlider { SafeTextSlider::ParameterType::time };

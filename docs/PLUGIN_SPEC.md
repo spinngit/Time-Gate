@@ -1,6 +1,6 @@
 # Time Gate Plugin Specification
 
-- 文書状態: Draft 0.22
+- 文書状態: Draft 0.23
 - プラグイン名: Time Gate
 - 対象: Windows x64 / VST3 / Ableton Live
 - 実装技術: C++ / JUCE / CMake
@@ -8,6 +8,7 @@
 
 ## 変更履歴
 
+- Draft 0.23: UI-3第11単位「開発者用パネル基盤」を正式な次工程として追加。将来のThreshold／Time操作マッピング調整機能を載せるための内部開発専用パネルについて、`PluginEditor.cpp`の匿名namespace内に置くfile-localな`constexpr bool isDebug = false`、通常モードの既存960×540・640×360～1920×1080・16:9・現行スケール経路の完全維持、Debugモードの1500×540論理キャンバス、左960×540通常UIと右540×540 DeveloperPanel、隙間なし配置、25:9固定比、2/3～2倍の共通一様スケーリング、および1000×360～3000×1080のDebug専用サイズ範囲を確定。DeveloperPanelはEditor所有のprivate nested Componentとして新規ファイルや動的確保なしで実装し、本単位では既存Paletteのパネル色`#2E3134`による背景と通常枠色`#565B61`による1.0 logical pxの角丸なし内側枠だけを描画する。見出し、Mapping調整、Apply、Reset、Copy Settings、パネル内入力、APVTS、Automation、Plugin state、Processor、DSP、OPEN、NDR、およびTimerの変更は後工程または対象外とし、第11単位専用の受入れ条件を追加
 - Draft 0.22: UI-3第10単位「OPENインジケーターの動的連動」について、実際に`GateState::open`へ入った開始だけを保持する`std::atomic<std::uint64_t>`のgeneration counterと、現在実際にOPEN中かを示す`std::atomic<bool>`をProcessorから読み取り専用getterで共有する方式を確定。Open Timeが0サンプルで直接LOCKOUTへ進む場合はcounterを増加させず点灯しない。Editor所有の単一Timerを約60 Hzで動かし、OPEN表示は毎tick確認する一方、Note Duration ReferenceはMessage Thread上の経過時間で従来どおり500 msごとに更新する。UI上の100 ms保持は`juce::Time::getMillisecondCounterHiRes()`によるEditorローカル状態だけで管理し、DSP時間へ影響させない。新規Editorは現在counterを基準値として過去イベントを無視し、生成時にDSPが現在OPENなら即時点灯して最低100 ms保持する。OPEN表示はAPVTS、DAW Automation、および状態保存の対象外とし、bounds`301, 99, 208, 208`を含む既存レイアウト、色、枠、文字なし外観を維持する。CMake構成とWindows x64 Releaseビルドは警告0・エラー0で成功し、生成した`Time Gate.vst3`を`S:\VST3\SpinnageFactory`へテスト配置した。ユーザーがAbleton Live上で通常OPEN、数msの極短OPEN、Open Time 0、Editor閉鎖中の過去イベント、現在OPEN中のEditor再生成、SHOT／RETRIG、および960×540／640×360の表示と既存UI回帰を手動確認し、すべて合格と判定したため、第10単位を正式完了とする
 - Draft 0.21: UI-3第9単位「音価選択ComboBox／PopupMenuと6音価の切り替え」について、中央の音価選択をTrigger Mode ComboBoxと同じ箱型外観とし、既存`TimeGateLookAndFeel`のComboBox／PopupMenu描画を再利用すること、中央bounds`520, 464, 129, 36`と横1行レイアウトを維持すること、6音価と各換算式、初期選択`1/16`、選択直後の即時再計算、およびBPM追従用500 ms Timerの継続を確定。音価選択はEditorローカル状態だけで保持し、新規Editor生成時だけ`1/16`へ初期化し、同一Editorのhide／showでは現在選択を維持する。APVTS、DAW Automation、Plugin state、Open Time／Lockout Timeへの転送、およびテンポ同期の対象にはしない。Ableton Live受入れ中の外観調整として、Trigger Mode ComboBoxの960×540基準boundsを`305, 353, 199, 36`へ変更し、x座標と従来幅`199 logical px`を維持したままNDR音価選択ComboBoxと高さ`36 logical px`へ統一する。両ComboBoxのPopupMenu項目高は既存JUCE／LookAndFeelの標準挙動に従い、専用の抑制または固定処理を追加しない。高さ統一後のWindows x64 Release再ビルドは警告0・エラー0で成功し、VST3を`S:\VST3\SpinnageFactory`へ再配置した。ユーザーがAbleton Live上で960×540および640×360の最終外観と機能を手動確認し、第8単位で未確認だった640×360の動的NDR表示を含めて合格と判定したため、第9単位を正式完了とする。次工程はUI-3第10単位「OPENインジケーターの動的連動」とする
 - Draft 0.20: UI-3第8単位「BPM取得と固定1/16 Note Duration Referenceの動的表示」について、Windows x64 Releaseビルドが最終警告0・エラー0で成功し、ユーザーがAbleton Live上で手動受入れを実施。`124.00 BPM`で`120.97 ms / 124.00 BPM`、`100.00 BPM`への変更後に`150.00 ms / 100.00 BPM`へ正常追従すること、500 ms周期を参照表示の正式な更新速度とすること、UI再表示時に最新BPMが直ちに表示され、古い124 BPM表示または静的テスト値が残らないこと、および既存NDR外観・既存コントロール・APVTS／Automation／状態保存・ゲートDSP・CMake・JUCEに回帰または変更がないことを受入れ、第8単位を正式完了。次工程をUI-3第9単位「音価選択ComboBox／PopupMenuと6音価の切り替え」とする
@@ -728,12 +729,13 @@ Output =
 
 - 各段階でビルドし、前段階の動作確認が完了するまで次へ進まない。
 
-UI-3内のNote Duration ReferenceおよびOPENインジケーターは、次の順序で分割して実装する。
+UI-3第7単位以降は、次の順序で分割して実装する。
 
 1. UI-3第7単位: Note Duration Referenceの静的外観とレイアウト（完了済み）
 2. UI-3第8単位: 固定音価`1/16`のBPM取得、ms換算、および動的表示（完了済み）
 3. UI-3第9単位: 音価選択ComboBox／PopupMenuと6音価の切り替え（完了済み）
 4. UI-3第10単位: OPENインジケーターのDSP連動とUI上の最小`100 ms`点灯保持（完了済み）
+5. UI-3第11単位: 開発者用パネル基盤（完了済み）
 
 ## 16. 通常UIの構成とレイアウト
 
@@ -782,7 +784,7 @@ UI-3内のNote Duration ReferenceおよびOPENインジケーターは、次の�
 
 ### スケーリング規則
 
-960×540を基準座標系とする。現在幅を`W`、現在高さを`H`とし、16:9を維持するため、共通スケール値を次の等価な式で求める。
+`isDebug == false`の通常モードでは960×540を基準座標系とする。現在幅を`W`、現在高さを`H`とし、16:9を維持するため、共通スケール値を次の等価な式で求める。
 
 ```text
 scale = W / 960
@@ -790,6 +792,31 @@ scale = H / 540
 ```
 
 各Componentのx位置、y位置、幅、高さへ同じ`scale`を掛ける。フォントサイズ、線幅、角丸半径、ノブ描画、数値欄、ComboBox、OPENインジケーターも同じ比率で拡大・縮小する。レスポンシブ・リフロー（幅に応じた要素の並べ替え）は行わず、16:9の構図を保ってUI全体を均等に拡大・縮小する。
+
+### UI-3第11単位のDebug拡張サイズとスケーリング
+
+UI-3第11単位では、`isDebug == false`の通常モードと`isDebug == true`のDebugモードをEditor内部のコンパイル時定数で切り替える。
+
+通常モードでは、本節で確定済みの基準`960 × 540`、最小`640 × 360`、最大`1920 × 1080`、固定16:9、既存Componentの論理bounds、および現行の`Editor幅 / 960`によるスケール計算経路を維持する。Debug対応のために通常UIの座標または描画へ1 logical px単位の差を発生させない。
+
+Debugモードでは、次の1枚の論理キャンバスを使用する。
+
+```text
+[ 通常UI 960 × 540 ][ DeveloperPanel 540 × 540 ]
+```
+
+- 基準Editorサイズは`1500 × 540`とする
+- 通常UI領域は`x = 0, y = 0, width = 960, height = 540`とし、既存の960×540論理座標を完全に維持する
+- DeveloperPanel領域は`x = 960, y = 0, width = 540, height = 540`とする
+- 通常UI領域とDeveloperPanel領域の間に外側の隙間を設けない
+- Editor全体の固定アスペクト比は`1500 : 540 = 25 : 9`とする
+- 通常UIとDeveloperPanelには同じ`scale`を適用し、1枚の論理キャンバスとして一様に拡大・縮小する
+- Debugモードの`scale`は`W / 1500`および`H / 540`の等価な値とする
+- 許可する倍率は`2 / 3`以上`2`以下とする
+- 最小Editorサイズは`1000 × 360`、初期Editorサイズは`1500 × 540`、最大Editorサイズは`3000 × 1080`とする
+- Debugモードの最大幅`3000 px`は内部開発用途に限定して許容し、通常モードの最大`1920 × 1080`は変更しない
+
+Debugモードでも、同一Editorインスタンスが生存している間だけ最後のサイズを維持する。EditorサイズをAudioProcessorValueTreeState、DAWプロジェクト、またはPlugin stateへ保存する処理は追加しない。
 
 ### 960×540基準レイアウト
 
@@ -1797,16 +1824,48 @@ Draft 0.17に基づくWindows x64 Release VST3について、ユーザーがAble
 - `IsDebug = 0`の場合は非表示
 - `IsDebug = 1`の場合は表示
 - 開発者用パネル表示時は、プラグインウィンドウの横幅を広げる
-- 初期版ではソースコード内の内部定数または内部ビルドフラグでIsDebugを設定する
+- UI-3第11単位では、`PluginEditor.cpp`の匿名namespace内にfile-localな`constexpr bool isDebug = false`を定義する
 - IsDebugは0または1で扱う
 - IsDebug変更後は再ビルドする
 - 通常UIへIsDebug切り替えボタンを置かない
 - IsDebugはAudioProcessorValueTreeStateへ登録しない
 - IsDebugをDAWオートメーション対象にしない
 - IsDebugをDAWプロジェクト保存対象にしない
+- IsDebugをProcessorへ持たせない
+- IsDebugをCMakeビルドフラグにしない
+- IsDebugを`_DEBUG`または`JUCE_DEBUG`へ連動させない
 - 一般ユーザーが通常操作で開発者用パネルを表示できないようにする
 
-開発者用パネルでは、以下を調整できるようにする。
+### UI-3第11単位のDeveloperPanel基盤
+
+UI-3第11単位の目的は、将来のThreshold／Time操作マッピング調整機能を載せるための、内部開発専用パネルの表示・リサイズ基盤を作ることである。本単位では調整機能そのものを実装しない。
+
+DeveloperPanelは次の構造とする。
+
+- `TimeGateAudioProcessorEditor`内のprivate nested classとして、`juce::Component`を継承する小さな専用Componentを定義する
+- Editorが値メンバーとして所有し、新規ソースファイルおよび動的確保を追加しない
+- `isDebug == false`では表示せず、通常UIのComponent構成およびboundsを変更しない
+- `isDebug == true`では第16節のDeveloperPanel領域へ表示する
+- 将来、Mapping入力、Apply、Reset、およびCopy Settingsを同Componentへ追加できる所有境界とする
+- 本単位では背景色`#2E3134`と枠色`#565B61`による背景および枠だけを描画する
+- 枠幅は`1.0 logical px`、パネルboundsの内側描画、角丸なしとし、第19節の既存メインパネル外枠仕様を再利用する
+- UI-3カラーパレットへ新しい色を追加せず、既存のPalette定義を使用する
+- 本単位では見出し、ラベル、ボタン、Slider、入力欄、またはその他の仮Componentを追加しない
+- パネル内部余白および将来の項目配置は後工程で決定する
+
+UI-3第11単位では、以下を実装または変更しない。
+
+- Threshold Mapping、Open Time Mapping、およびLockout Time Mappingの調整
+- 独自ノブ操作マッピング
+- Apply、Reset、およびCopy Settings
+- パネル内の数値入力
+- Mappingの境界値、配分、およびカーブの決定
+- AudioProcessorValueTreeStateのrange、skew、interval、正規化マッピング、またはパラメータ構造
+- DAW AutomationおよびPlugin state
+- Processor、DSP、Attack、Release、およびFade
+- OPENインジケーター、Note Duration Reference、および既存Timer
+
+UI-3第11単位より後の工程では、開発者用パネルで以下を調整できるようにする。
 
 Draft 0.5で確定したAPVTSの`NormalisableRange`と正規化マッピングは固定する。以下のThreshold UI MappingとTime UI Mappingは、将来実装する通常UI固有の操作マッピングだけを指し、APVTSの正規化マッピングを変更しない。
 
@@ -1893,7 +1952,7 @@ Copy Settingsの仕様:
 - 登録済みAudioProcessorValueTreeStateのパラメータ構造を動的に作り直さない
 - マッピング確定後も、IsDebugを1にすれば再調整可能とする
 
-開発者用パネルの正確なピクセルサイズは未決事項とする。
+開発者用パネルの将来の調整項目、内部余白、および項目配置は後工程で確定する。UI-3第11単位のDeveloperPanel論理サイズ、配置、表示条件、背景、および枠は本節と第16節の値を正式仕様とする。
 
 ## 21. ライセンスと配布方針
 
@@ -2183,7 +2242,45 @@ Draft 0.22に基づくUI-3第10単位「OPENインジケーターの動的連動
 
 以上のビルド、配置、機能、Editorライフサイクル、960×540／640×360、および既存機能回帰の確認項目はすべて合格とし、UI-3第10単位「OPENインジケーターの動的連動」を正式完了とする。
 
-### 開発者用パネルの受入れ条件
+### UI-3第11単位の開発者用パネル基盤受入れ条件（完了済み）
+
+`isDebug == false`では、以下を確認する。
+
+- 現在の通常UIが従来どおり表示される
+- 基準`960 × 540`、最小`640 × 360`、最大`1920 × 1080`、および固定16:9を維持する
+- 既存Slider、ComboBox、Label、OPENインジケーター、およびNote Duration Referenceの配置に意図しない変化がない
+- DeveloperPanelが表示されない
+
+`isDebug == true`では、以下を確認する。
+
+- 初期Editorサイズが`1500 × 540`となる
+- 左の960×540相当の通常UIが現在と同じ配置を維持する
+- 右側に540×540相当のDeveloperPanelが表示される
+- DeveloperPanelの背景色が`#2E3134`、枠色が`#565B61`となる
+- 通常UIとDeveloperPanelの間に外側の隙間がない
+- `1000 × 360`まで縮小でき、`3000 × 1080`まで拡大できる
+- Editor全体が25:9の固定比を維持する
+- 通常UIとDeveloperPanelが同じ倍率で一様に拡大・縮小される
+- Apply、Reset、Copy Settings、Mapping入力、およびその他の調整機能が存在しない
+
+両モードで、既存のAudioProcessorValueTreeState Attachments、SafeTextSlider、OPENインジケーター、Note Duration Reference、約60 Hz Timer、DSP、および音声出力に変更または回帰がないことを確認する。CMake構成、Windows x64 Releaseビルド、VST3テスト配置、およびAbleton Liveによる手動受入れは、本単位の実装後に別工程で行う。
+
+#### 2026-08-07 Windows x64 Release／Ableton Live受入れ結果
+
+Draft 0.23に基づくUI-3第11単位「開発者用パネル基盤」について、Windows x64 Releaseビルド、VST3テスト配置、およびユーザーによるAbleton Live上の手動受入れを実施した。
+
+- `isDebug == false`の通常モードは960×540および640×360で合格し、DeveloperPanelが表示されず、既存Slider、ComboBox、OPENインジケーター、およびNote Duration Referenceを含む通常UIに意図しないレイアウトまたは機能回帰がないことを確認した
+- `isDebug == true`のDebugモードは初期1500×540で合格し、左側の960×540通常UIと右側の540×540 DeveloperPanelが仕様どおり表示された
+- DeveloperPanelの背景、枠、および通常UIとの境界が仕様どおりであることを確認した
+- Debugモードの縮小、拡大、1000×360側の縮小、および25:9固定リサイズが合格し、通常UIとDeveloperPanelが同じ倍率で一様に拡大・縮小された
+- Apply、Reset、Copy Settings、Mapping入力、およびその他の調整機能が存在せず、本単位の非対象仕様どおりであることを確認した
+- `isDebug == true`のReleaseビルドで発生した2件のC4702は、`TimeGateAudioProcessorEditor::resized()`を`if constexpr (isDebug) { ... } else { ... }`構造へ整理して解消した
+- 最終配布状態はfile-localな`isDebug == false`へ戻し、Windows x64 Releaseを警告0、エラー0で再ビルドしてVST3を再配置した
+- Processor、DSP、AudioProcessorValueTreeState、OPENインジケーター、およびNote Duration Referenceに変更または回帰がないことを確認した
+
+以上の通常モード、Debugモード、ビルド、配置、および既存機能回帰の確認項目はすべて合格とし、UI-3第11単位「開発者用パネル基盤」を正式完了とする。
+
+### 開発者用パネル完成時の受入れ条件（後工程）
 
 - IsDebug = 0で表示されない
 - IsDebug = 1で通常UIの右側へ表示される
@@ -2251,15 +2348,16 @@ Manufacturer CodeとPlugin Codeは大文字・小文字を含めて、上記の4
 - 通常UIにおけるOpen Time／Lockout Time操作マッピングの区分境界
 - 通常UIにおけるOpen Time／Lockout Time各領域への正確なノブ可動域配分
 - 通常UIの時間操作マッピングでskew factorまたは区分マッピングのどちらを使用するか
-- 開発者用パネルを含むUIの正確なピクセルサイズ
+- 開発者用パネル内部の余白および将来の調整項目の正確な配置
 - UI-3第6単位で確定したTrigger Mode ComboBoxの左内側余白と右端の矢印領域、UI-3第7単位で確定したNote Duration Reference各静的内容領域の配置から生じる余白、およびUI-3第9単位で同じComboBox余白と確定boundsを使用するNDR音価選択を除くUIの余白
 - UI-3第3単位で確定した5個の静的パラメータ名Label、UI-3第5単位で確定した4個のSlider TextBox、UI-3第6単位で確定したTrigger Mode ComboBox／PopupMenu、UI-3第7単位で確定したNote Duration Referenceの静的文字、およびUI-3第9単位で同じLookAndFeelを使用するNDR音価選択ComboBox／PopupMenuを除くUI全体のフォントサイズ
 - UI-3第2単位で確定したメインパネル外枠、縦区切り線、およびOPENインジケーター枠、UI-3第4単位で確定したロータリーノブの背景円弧、値円弧、およびポインター、UI-3第5単位で確定したSlider TextBoxの通常枠および編集focus枠、UI-3第6単位で確定したTrigger Mode ComboBoxの枠およびPopupMenuの外枠、ならびにUI-3第9単位で同じLookAndFeelを使用するNDR音価選択ComboBoxの枠およびPopupMenuの外枠を除く線幅
-- IsDebugの正確な定義場所
 - 独自ノブ操作マッピングの詳細
 - 実装後の視認性確認で調整する細部
 - JUCEライセンス条件と配布形態の最終確認
 
 UI-3第8単位のBPM共有型、取得不能表現、Timer周期、即時更新、停止中に`processBlock()`が呼ばれない場合の扱い、および固定`1/16`の換算・表示には未決事項を残さない。UI-3第9単位の音価選択ComboBox／PopupMenu外観、bounds、6音価と換算式、初期選択、音価変更直後の即時更新、Timer継続、およびEditorローカル状態の扱いにも未決事項を残さない。UI-3第10単位のDSPからUIへの通知、OPEN開始counter、現在OPEN共有値、atomicのmemory order、Editor生成時の基準同期、短いOPENイベントの検出、100 ms保持の時刻管理、単一TimerとNote Duration Referenceの500 ms更新の共存、点灯色、輝度、グロー、およびboundsにも未決事項を残さない。
+
+UI-3第11単位のIsDebug定義場所、既定値、切り替え方法、通常／Debugモードの論理サイズ、サイズ範囲、固定アスペクト比、共通スケーリング、DeveloperPanelの論理bounds、所有方法、背景色、枠色、見出しなし外観、および明示的な非対象には未決事項を残さない。DeveloperPanel内部の将来の調整項目と配置、および独自ノブ操作マッピングの詳細は後工程の未決事項として維持する。
 
 上記に残した項目を推測で確定しないでください。
