@@ -1,6 +1,6 @@
 # Time Gate Plugin Specification
 
-- 文書状態: Draft 0.21
+- 文書状態: Draft 0.22
 - プラグイン名: Time Gate
 - 対象: Windows x64 / VST3 / Ableton Live
 - 実装技術: C++ / JUCE / CMake
@@ -8,6 +8,7 @@
 
 ## 変更履歴
 
+- Draft 0.22: UI-3第10単位「OPENインジケーターの動的連動」について、実際に`GateState::open`へ入った開始だけを保持する`std::atomic<std::uint64_t>`のgeneration counterと、現在実際にOPEN中かを示す`std::atomic<bool>`をProcessorから読み取り専用getterで共有する方式を確定。Open Timeが0サンプルで直接LOCKOUTへ進む場合はcounterを増加させず点灯しない。Editor所有の単一Timerを約60 Hzで動かし、OPEN表示は毎tick確認する一方、Note Duration ReferenceはMessage Thread上の経過時間で従来どおり500 msごとに更新する。UI上の100 ms保持は`juce::Time::getMillisecondCounterHiRes()`によるEditorローカル状態だけで管理し、DSP時間へ影響させない。新規Editorは現在counterを基準値として過去イベントを無視し、生成時にDSPが現在OPENなら即時点灯して最低100 ms保持する。OPEN表示はAPVTS、DAW Automation、および状態保存の対象外とし、bounds`301, 99, 208, 208`を含む既存レイアウト、色、枠、文字なし外観を維持する。CMake構成とWindows x64 Releaseビルドは警告0・エラー0で成功し、生成した`Time Gate.vst3`を`S:\VST3\SpinnageFactory`へテスト配置した。ユーザーがAbleton Live上で通常OPEN、数msの極短OPEN、Open Time 0、Editor閉鎖中の過去イベント、現在OPEN中のEditor再生成、SHOT／RETRIG、および960×540／640×360の表示と既存UI回帰を手動確認し、すべて合格と判定したため、第10単位を正式完了とする
 - Draft 0.21: UI-3第9単位「音価選択ComboBox／PopupMenuと6音価の切り替え」について、中央の音価選択をTrigger Mode ComboBoxと同じ箱型外観とし、既存`TimeGateLookAndFeel`のComboBox／PopupMenu描画を再利用すること、中央bounds`520, 464, 129, 36`と横1行レイアウトを維持すること、6音価と各換算式、初期選択`1/16`、選択直後の即時再計算、およびBPM追従用500 ms Timerの継続を確定。音価選択はEditorローカル状態だけで保持し、新規Editor生成時だけ`1/16`へ初期化し、同一Editorのhide／showでは現在選択を維持する。APVTS、DAW Automation、Plugin state、Open Time／Lockout Timeへの転送、およびテンポ同期の対象にはしない。Ableton Live受入れ中の外観調整として、Trigger Mode ComboBoxの960×540基準boundsを`305, 353, 199, 36`へ変更し、x座標と従来幅`199 logical px`を維持したままNDR音価選択ComboBoxと高さ`36 logical px`へ統一する。両ComboBoxのPopupMenu項目高は既存JUCE／LookAndFeelの標準挙動に従い、専用の抑制または固定処理を追加しない。高さ統一後のWindows x64 Release再ビルドは警告0・エラー0で成功し、VST3を`S:\VST3\SpinnageFactory`へ再配置した。ユーザーがAbleton Live上で960×540および640×360の最終外観と機能を手動確認し、第8単位で未確認だった640×360の動的NDR表示を含めて合格と判定したため、第9単位を正式完了とする。次工程はUI-3第10単位「OPENインジケーターの動的連動」とする
 - Draft 0.20: UI-3第8単位「BPM取得と固定1/16 Note Duration Referenceの動的表示」について、Windows x64 Releaseビルドが最終警告0・エラー0で成功し、ユーザーがAbleton Live上で手動受入れを実施。`124.00 BPM`で`120.97 ms / 124.00 BPM`、`100.00 BPM`への変更後に`150.00 ms / 100.00 BPM`へ正常追従すること、500 ms周期を参照表示の正式な更新速度とすること、UI再表示時に最新BPMが直ちに表示され、古い124 BPM表示または静的テスト値が残らないこと、および既存NDR外観・既存コントロール・APVTS／Automation／状態保存・ゲートDSP・CMake・JUCEに回帰または変更がないことを受入れ、第8単位を正式完了。次工程をUI-3第9単位「音価選択ComboBox／PopupMenuと6音価の切り替え」とする
 - Draft 0.19: UI-3第8単位を固定音価`1/16`のBPM動的連動だけに限定し、固定JUCEの`AudioProcessor::getPlayHead()`、`AudioPlayHead::getPosition()`、`PositionInfo::getBpm()`を用いた1ブロック1回のBPM取得、単一`std::atomic<double>`とquiet NaNによるAudio ThreadからMessage Threadへの共有、Editor生成直後の即時表示更新、Editor所有の500 ms Timer、停止中に`processBlock()`が呼ばれない場合の最終共有状態保持、およびBPM取得不能表示を確定。受入れ済みの横1行レイアウトと左ラベル`Note Duration Reference`を維持し、音価選択を通常のComboBox／PopupMenuとしてUI-3第9単位へ、OPENインジケーターの動的連動をUI-3第10単位へ分割。第10単位の点灯色`#FFAD56`、輝度ブーストなし、グローなし、UI上の最小点灯表示時間`100 ms`、およびDSP時間へ影響させない表示保持を確定し、残る未決事項を内部通知・時刻管理・短いOPENイベントの取りこぼし防止方式へ限定
@@ -732,7 +733,7 @@ UI-3内のNote Duration ReferenceおよびOPENインジケーターは、次の�
 1. UI-3第7単位: Note Duration Referenceの静的外観とレイアウト（完了済み）
 2. UI-3第8単位: 固定音価`1/16`のBPM取得、ms換算、および動的表示（完了済み）
 3. UI-3第9単位: 音価選択ComboBox／PopupMenuと6音価の切り替え（完了済み）
-4. UI-3第10単位: OPENインジケーターのDSP連動とUI上の最小`100 ms`点灯保持（次工程）
+4. UI-3第10単位: OPENインジケーターのDSP連動とUI上の最小`100 ms`点灯保持（完了済み）
 
 ## 16. 通常UIの構成とレイアウト
 
@@ -898,12 +899,52 @@ UI-3第10単位では、OPENインジケーターをDSP上のOPEN状態へ動的
 - UI表示保持によってOPEN、ARMED、LOCKOUTの状態遷移を変更しない
 - 現在のbounds、枠、消灯色、および文字を持たない矩形外観を維持する
 - APVTSパラメータ、DAW Automation、および状態保存を追加しない
+- 960×540基準のboundsは`x = 301, y = 99, width = 208, height = 208`のままとし、第10単位ではレイアウトを変更しない
 
-第10単位の実装前監査で決定する未決事項は、次の内部実装方式だけとする。
+DSPからUIへの通知は次の方式とする。
 
-- DSPからUIへOPENイベントを安全に伝える具体的方法
-- UI表示を`100 ms`保持する`Timer`または時刻管理の具体的方法
-- DSP上の短いOPENイベントをUI側で取りこぼさない具体的方法
+- Processorは、現在実際に`GateState::open`であることを示す`std::atomic<bool>`を持つ
+- Processorは、実際に`GateState::open`へ入った開始回数を示す`std::atomic<std::uint64_t>`のgeneration counterを持つ
+- 64 bit atomicはWindows x64対象でlock-freeであることをコンパイル時に確認する
+- Editorは読み取り専用getterを通じて両atomicを読み、非atomicの`gateState`を直接参照しない
+- atomicの読み書きは、他のデータを同期する用途ではなく値そのものの通知だけであるため`std::memory_order_relaxed`を使用する
+- OPEN開始counterは、`startOpenCycle()`で`openSamples > 0`が確定し、実際に`gateState = GateState::open`へ入る箇所だけで1増加させる
+- SHOTとRETRIGの呼び出し側へcounter更新を分散させない
+- Open Timeが0サンプルの場合は実際のOPEN状態へ入らないため、counterを増加させず、OPENインジケーターを点灯しない
+- 現在OPENのatomic boolは、実際のOPEN開始時に`true`、OPEN終了によるLOCKOUT移行時とDSP state reset時に`false`とする
+- OPEN開始counterはProcessorの寿命中に単調増加させ、`prepareToPlay()`、`releaseResources()`、またはDSP state resetで0へ戻さない
+- OPEN通知用atomicはAPVTS、DAW Automation、Plugin state、およびパラメータIDへ追加しない
+- audio threadでは上記atomicの更新だけを追加し、allocation、mutex、lock、MessageManager、UI Component、sleep、wait、repaint、またはAsyncUpdaterを使用しない
+
+Editor側の表示更新は次の方式とする。
+
+- Editor所有の既存`juce::Timer`1本だけを使用し、`startTimerHz(60)`相当の約60 Hzで動かす
+- 毎Timer tickでOPEN開始counterと現在OPENのatomic boolを読み取る
+- 前回値と異なるOPEN開始counterを観測した場合は、1回以上の新しいOPEN開始があったものとしてUI表示の保持期限を更新する
+- 同一Timer tick間の複数OPENを個別に点滅させる必要はない
+- 100 ms保持はEditor／Message Threadだけで管理し、`juce::Time::getMillisecondCounterHiRes()`による単調増加する経過時間を使用する
+- Timer tick数だけで100 msを数えない
+- 表示条件は、現在DSPがOPEN中、または直近に観測したOPEN開始イベントからUI上の100 ms保持期間内のいずれかとする
+- JUCE Timerが遅延して100 msを超えて点灯することは許容するが、UI都合でDSP上のOPENを延長しない
+- `OpenIndicatorComponent`は点灯状態が実際に変化した場合だけ自身を`repaint()`し、TimerごとにEditor全体を再描画しない
+- 点灯時は既存Paletteの`#FFAD56`、消灯時は`#242628`、枠は`#565B61`を使用し、輝度ブースト、グロー、影、文字、およびアニメーションを追加しない
+
+Editor生成と破棄は次の方式とする。
+
+- 新規Editor生成時は、Processorの現在OPEN開始counterを基準値として保存し、それ以前に完了した過去のOPENイベントを再表示しない
+- 基準値を同期した後に現在OPENのatomic boolを確認し、現在OPEN中なら直ちに点灯してEditor生成時点から最低100 ms保持する
+- Editorを閉じている間に発生して完了したOPENは、次のEditor生成時に表示しない
+- Editor破棄時は既存どおりTimerを停止し、ProcessorのOPEN開始counterと現在OPEN情報を変更しない
+
+Note Duration Referenceとの共存は次の方式とする。
+
+- 単一Timerのcallback自体は約60 Hzとする
+- OPEN表示は毎Timer tickで更新する
+- Note Duration ReferenceはMessage Thread上の経過時間が前回の周期更新から500 ms以上になった場合だけ再計算する
+- Editor生成直後の即時更新、音価変更直後の即時再計算、およびその後の500 msごとのBPM追従を維持する
+- Note Duration Referenceを約60 Hzで再計算しない
+
+第10単位の仕様書、ソース実装、Windows x64 Releaseビルド、VST3テスト配置、およびユーザーによるAbleton Live受入れは完了しており、第10単位を正式完了扱いとする。
 
 ## 18. テンポ参照表示
 
@@ -1021,22 +1062,23 @@ Audio ThreadとMessage Threadの境界では、次を守る。
 - Message ThreadからPlayHeadを取得しない
 - `processBlock()`が再開した時点でBPMが取得不能または無効なら、そのブロックでquiet NaNへ更新する
 
-#### Editor生成直後、音価変更直後、および500 ms更新
+#### Editor生成直後、音価変更直後、約60 Hz Timer、および500 ms更新
 
-- 500 ms周期の`Timer`はEditorが所有する
+- EditorはTimerを1本だけ所有する。UI-3第10単位以降は同Timerを約60 Hzで動かし、Note Duration Referenceの更新だけをMessage Thread上の経過時間で500 msごとに間引く
 - Editor生成時は、最初のTimer callbackを待たず、Processorのatomicを一度直ちに読み取る
 - 直ちに読み取ったBPMが有効なら、固定`1/16`の換算時間とBPMを表示する
 - 未取得または無効なら、`--.-- ms / ---.-- BPM`を直ちに表示する
-- 即時表示更新を行った後、500 ms周期のTimerを開始する
+- 即時表示更新を行った後、単一の約60 Hz Timerを開始し、次のNDR周期更新は500 ms以上経過してから行う
 - Editorを閉じるときはTimerを停止する
 - Editorを閉じている間も、ホストが`processBlock()`を呼ぶ限りProcessor側のBPM更新は継続する
 - Editorを再度開いた場合も、Processorが保持する最新状態をTimer開始前に直ちに表示する
 - Editorの構築完了後に、UI-3第7単位の静的テスト文字列`120.97 ms / 124.00 BPM`が古い値として残った状態にしない
-- その後は500 msごとにatomicを読み、UI-3第8単位では固定`1/16`、UI-3第9単位では現在選択中の音価について表示を再計算する
-- UI-3第9単位では、音価選択ComboBoxの変更通知から既存の表示更新処理を直ちに呼び、次の500 ms Timer callbackを待たずに現在選択中の音価へ再計算する
-- 500 ms Timerは音価変更後も停止または再開せず、Processorから共有されるBPM変更への追従用として従来どおり継続する
+- その後は同Timer内で500 ms以上経過した場合だけatomicを読み、UI-3第8単位では固定`1/16`、UI-3第9単位では現在選択中の音価について表示を再計算する
+- UI-3第9単位では、音価選択ComboBoxの変更通知から既存の表示更新処理を直ちに呼び、次の500 ms周期のNDR更新を待たずに現在選択中の音価へ再計算する
+- 音価変更直後の即時再計算時にNDRの経過時間基準も更新し、その後500 ms以上経過してから次の周期更新を行う
+- 単一Timerは音価変更後も停止または再開せず、Processorから共有されるBPM変更への500 ms周期の追従を従来どおり継続する
 - 最終表示文字列が前回から変化した場合だけ、参照表示Labelを更新して再描画する
-- Ableton Liveの停止中に`processBlock()`が継続し、有効なBPMが提供される場合は、次の500 ms更新周期で表示と換算が追従することを受入れ条件とする
+- Ableton Liveの停止中に`processBlock()`が継続し、有効なBPMが提供される場合は、次の500 ms周期のNDR更新で表示と換算が追従することを受入れ条件とする
 
 ### 表示形式
 
@@ -1139,9 +1181,9 @@ UI-3第9単位では、中央の固定`1/16`表示を通常のComboBox／PopupMe
 - 初期選択は`1/16`とする
 - 6音価の換算式は、`1`を`240000.0 / BPM`、`1/2`を`120000.0 / BPM`、`1/4`を`60000.0 / BPM`、`1/8`を`30000.0 / BPM`、`1/12`を`20000.0 / BPM`、`1/16`を`15000.0 / BPM`とする
 - 選択中の音価だけを現在の未丸めBPMから換算して右の参照表示へ反映する
-- 音価変更時は既存の表示更新処理を直ちに呼び、次の500 ms Timer callbackを待たずに右の参照表示を再計算する
-- 500 ms Timerは、音価変更後もProcessorから共有されるBPM変更への追従用として継続する
-- BPM取得不能中に音価を変更した場合は`--.-- ms / ---.-- BPM`を維持し、後で有効なBPMを取得したときは、その時点で選択中の音価を使用して次のTimer更新時に再計算する
+- 音価変更時は既存の表示更新処理を直ちに呼び、次の500 ms周期のNDR更新を待たずに右の参照表示を再計算する
+- UI-3第10単位以降は単一の約60 Hz Timerを継続し、Processorから共有されるBPM変更へのNDR追従だけをMessage Thread上の経過時間で500 ms周期へ間引く
+- BPM取得不能中に音価を変更した場合は`--.-- ms / ---.-- BPM`を維持し、後で有効なBPMを取得したときは、その時点で選択中の音価を使用して次の500 ms周期のNDR更新時に再計算する
 - 音価選択はEditorローカル状態だけで保持し、Processorへ保存しない
 - 新しいEditorが生成されたときだけ初期値`1/16`を選択する
 - 同一Editorインスタンスがhide／showされただけの場合は、その時点の選択を維持する
@@ -2100,15 +2142,46 @@ Draft 0.19に基づくUI-3第8単位「BPM取得と固定1/16 Note Duration Refe
 
 以上の実装・機能、960×540、640×360、および高さ統一後の最終外観に関する確認項目はすべて合格とし、UI-3第9単位「音価選択ComboBox／PopupMenuと6音価の切り替え」を正式完了とする。次工程はUI-3第10単位「OPENインジケーターの動的連動」とする。第10単位の既存実装仕様は本受入れ記録では変更しない。
 
-### UI-3第10単位の受入れ条件
+### UI-3第10単位の受入れ条件（完了済み）
 
 - OPEN中の点灯色が`#FFAD56`である
 - 点灯時に輝度ブーストおよびグローがない
 - DSP上のOPENが`100 ms`以上の場合は、実際のOPEN中に点灯表示される
-- DSP上のOPENが`100 ms`未満の場合も、UI表示だけが点灯開始から`100 ms`以上保持される
+- Editorが存在している間にDSP上で開始したOPENが`100 ms`未満の場合も、generation counterの変化を観測した時点からUI表示だけが`100 ms`以上保持される
+- Open Timeが0サンプルの場合は実際のOPEN開始として数えられず、OPENインジケーターが点灯しない
+- 1サンプルなどTimer周期より短いOPENでも、Editorが存在している間に開始すればgeneration counterの変化により検出できる
+- 同一Timer tick間に複数のOPEN開始があった場合は、個別の点滅を再現せず1回以上の開始として100 ms保持を更新する
+- 新規Editorは生成前に完了したOPENを再表示せず、生成時点でDSPが現在OPEN中の場合は直ちに点灯して生成時点から最低100 ms保持する
+- OPEN終了時およびDSP state reset時に現在OPENの共有値が`false`となり、OPEN開始counterはProcessorの寿命中に0へ戻らない
+- 単一Timerが約60 Hzで動作し、OPEN表示は毎tick確認される一方、Note Duration Referenceの周期更新は経過時間500 msごとに維持される
+- 音価変更直後はNote Duration Referenceが即時再計算され、その時点から次の500 ms周期を数える
 - UI表示保持がDSP上のOPEN時間、状態遷移、ゲート用エンベロープ、および音声出力へ影響しない
-- 短いOPENイベントがUI側で取りこぼされない
+- OPENインジケーターの基準boundsが`301, 99, 208, 208`から変更されていない
+- 点灯状態が変化した場合だけOPENインジケーター自身が再描画され、TimerごとにEditor全体を再描画しない
 - OPEN表示をAPVTS、DAW Automation、および状態保存へ追加しない
+
+#### 2026-08-07 Windows x64 Release／Ableton Live受入れ結果
+
+Draft 0.22に基づくUI-3第10単位「OPENインジケーターの動的連動」について、Windows x64 Releaseビルド、VST3テスト配置、およびユーザーによるAbleton Live上の手動受入れを実施した。CodexはAbleton Liveを起動または操作していない。
+
+- Windows x64 Releaseビルドは警告0、エラー0で成功した
+- Release VST3を`S:\VST3\SpinnageFactory`へテスト配置した
+- Open Timeを約500 msとした通常OPENでは、DSPのOPEN中に中央インジケーターが点灯し、OPEN終了後に正常消灯した
+- 点灯色`#FFAD56`、グローなし、輝度ブーストなし、およびOPEN文字なしの外観を確認した
+- Open Timeが数msの極短OPENでもイベントを取りこぼさず、UI上で約100 ms以上点灯し、DSPの実際のOPEN時間が延長されないことを確認した
+- Open Timeが0の場合は点灯せず、実際に`GateState::open`へ入らない0秒OPENをUIイベントとして扱わないことを確認した
+- Editorを閉じている間に完了した過去OPENは、Editor再生成時に遅れて表示されなかった
+- DSPが現在OPEN中にEditorを再生成すると即時点灯し、再生成時点から最低100 ms表示された
+- SHOTとRETRIGの双方で既存ゲート動作に回帰がなく、OPENインジケーターが正常に追従した
+- 960×540および640×360でOPENインジケーターが正常に動作し、既存UIレイアウトに崩れがなかった
+- 640×360でもNDR音価変更、BPM動的表示、およびComboBoxが正常に動作し、既存UIへの回帰がなかった
+- OPENインジケーターの基準bounds`301, 99, 208, 208`が維持された
+- APVTS、DAW Automation、およびPlugin stateに変更がなかった
+- ARMED、OPEN、LOCKOUT、SHOT、RETRIG、およびDSPゲート動作の意味に変更がなかった
+- 既存パラメータ初期値は使いやすく変更不要と判断され、現行値を維持した
+- 開発者用パネルを残し、`IsDebug`方針を含めて変更しなかった
+
+以上のビルド、配置、機能、Editorライフサイクル、960×540／640×360、および既存機能回帰の確認項目はすべて合格とし、UI-3第10単位「OPENインジケーターの動的連動」を正式完了とする。
 
 ### 開発者用パネルの受入れ条件
 
@@ -2184,12 +2257,9 @@ Manufacturer CodeとPlugin Codeは大文字・小文字を含めて、上記の4
 - UI-3第2単位で確定したメインパネル外枠、縦区切り線、およびOPENインジケーター枠、UI-3第4単位で確定したロータリーノブの背景円弧、値円弧、およびポインター、UI-3第5単位で確定したSlider TextBoxの通常枠および編集focus枠、UI-3第6単位で確定したTrigger Mode ComboBoxの枠およびPopupMenuの外枠、ならびにUI-3第9単位で同じLookAndFeelを使用するNDR音価選択ComboBoxの枠およびPopupMenuの外枠を除く線幅
 - IsDebugの正確な定義場所
 - 独自ノブ操作マッピングの詳細
-- UI-3第10単位でDSPからUIへOPENイベントを安全に伝える具体的方法
-- UI-3第10単位でUI表示を`100 ms`保持するTimerまたは時刻管理の具体的方法
-- UI-3第10単位で短いOPENイベントを取りこぼさない具体的方法
 - 実装後の視認性確認で調整する細部
 - JUCEライセンス条件と配布形態の最終確認
 
-UI-3第8単位のBPM共有型、取得不能表現、Timer周期、即時更新、停止中に`processBlock()`が呼ばれない場合の扱い、および固定`1/16`の換算・表示には未決事項を残さない。UI-3第9単位の音価選択ComboBox／PopupMenu外観、bounds、6音価と換算式、初期選択、音価変更直後の即時更新、Timer継続、およびEditorローカル状態の扱いにも未決事項を残さない。UI-3第10単位の点灯色、輝度、グロー、および最小表示時間も未決事項ではない。
+UI-3第8単位のBPM共有型、取得不能表現、Timer周期、即時更新、停止中に`processBlock()`が呼ばれない場合の扱い、および固定`1/16`の換算・表示には未決事項を残さない。UI-3第9単位の音価選択ComboBox／PopupMenu外観、bounds、6音価と換算式、初期選択、音価変更直後の即時更新、Timer継続、およびEditorローカル状態の扱いにも未決事項を残さない。UI-3第10単位のDSPからUIへの通知、OPEN開始counter、現在OPEN共有値、atomicのmemory order、Editor生成時の基準同期、短いOPENイベントの検出、100 ms保持の時刻管理、単一TimerとNote Duration Referenceの500 ms更新の共存、点灯色、輝度、グロー、およびboundsにも未決事項を残さない。
 
 上記に残した項目を推測で確定しないでください。

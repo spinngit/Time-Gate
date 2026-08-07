@@ -20,7 +20,9 @@ constexpr auto comboBoxArrowAreaWidth = 28;
 constexpr auto comboBoxChevronLineWidth = 1.5f;
 constexpr auto comboBoxFontHeight = 16.0f;
 constexpr auto popupMenuBorderSize = 1;
-constexpr auto noteDurationUpdateIntervalMs = 500;
+constexpr auto editorTimerFrequencyHz = 60;
+constexpr auto noteDurationUpdateIntervalMs = 500.0;
+constexpr auto minimumOpenIndicatorDisplayMs = 100.0;
 constexpr auto wholeNoteDurationItemId = 1;
 constexpr auto halfNoteDurationItemId = 2;
 constexpr auto quarterNoteDurationItemId = 3;
@@ -514,10 +516,19 @@ TimeGateAudioProcessorEditor::OpenIndicatorComponent::OpenIndicatorComponent()
     setWantsKeyboardFocus (false);
 }
 
+void TimeGateAudioProcessorEditor::OpenIndicatorComponent::setLit (bool shouldBeLit)
+{
+    if (lit == shouldBeLit)
+        return;
+
+    lit = shouldBeLit;
+    repaint();
+}
+
 void TimeGateAudioProcessorEditor::OpenIndicatorComponent::paint (juce::Graphics& graphics)
 {
     const auto bounds = getLocalBounds().toFloat();
-    graphics.setColour (Palette::openOff);
+    graphics.setColour (lit ? Palette::openOn : Palette::openOff);
     graphics.fillRect (bounds);
     graphics.setColour (Palette::borderAndSeparator);
     graphics.drawRect (bounds, foundationLineWidth);
@@ -577,6 +588,7 @@ TimeGateAudioProcessorEditor::TimeGateAudioProcessorEditor (TimeGateAudioProcess
     noteDurationValueComboBox.onChange = [this]
     {
         updateNoteDurationReference();
+        lastNoteDurationUpdateTimeMs = juce::Time::getMillisecondCounterHiRes();
     };
 
     configureLabel (thresholdLabel, "Threshold", Palette::secondaryText);
@@ -639,8 +651,18 @@ TimeGateAudioProcessorEditor::TimeGateAudioProcessorEditor (TimeGateAudioProcess
 
     setSize (referenceWidth, referenceHeight);
 
+    const auto currentTimeMs = juce::Time::getMillisecondCounterHiRes();
+    lastSeenOpenStartGeneration = processor.getOpenStartGenerationForUi();
+
+    if (processor.isOpenForUi())
+    {
+        openIndicatorHoldUntilMs = currentTimeMs + minimumOpenIndicatorDisplayMs;
+        openIndicator.setLit (true);
+    }
+
     updateNoteDurationReference();
-    startTimer (noteDurationUpdateIntervalMs);
+    lastNoteDurationUpdateTimeMs = currentTimeMs;
+    startTimerHz (editorTimerFrequencyHz);
 }
 
 TimeGateAudioProcessorEditor::~TimeGateAudioProcessorEditor()
@@ -653,7 +675,28 @@ TimeGateAudioProcessorEditor::~TimeGateAudioProcessorEditor()
 
 void TimeGateAudioProcessorEditor::timerCallback()
 {
-    updateNoteDurationReference();
+    const auto currentTimeMs = juce::Time::getMillisecondCounterHiRes();
+    updateOpenIndicator (currentTimeMs);
+
+    if (currentTimeMs - lastNoteDurationUpdateTimeMs >= noteDurationUpdateIntervalMs)
+    {
+        updateNoteDurationReference();
+        lastNoteDurationUpdateTimeMs = currentTimeMs;
+    }
+}
+
+void TimeGateAudioProcessorEditor::updateOpenIndicator (double currentTimeMs)
+{
+    const auto openStartGeneration = processor.getOpenStartGenerationForUi();
+
+    if (openStartGeneration != lastSeenOpenStartGeneration)
+    {
+        lastSeenOpenStartGeneration = openStartGeneration;
+        openIndicatorHoldUntilMs = currentTimeMs + minimumOpenIndicatorDisplayMs;
+    }
+
+    openIndicator.setLit (processor.isOpenForUi()
+                          || currentTimeMs < openIndicatorHoldUntilMs);
 }
 
 void TimeGateAudioProcessorEditor::updateNoteDurationReference()

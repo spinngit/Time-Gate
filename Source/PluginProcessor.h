@@ -6,6 +6,9 @@
 
 #include <juce_audio_processors/juce_audio_processors.h>
 
+static_assert (std::atomic<std::uint64_t>::is_always_lock_free,
+               "Time Gate requires lock-free 64-bit atomics on Windows x64.");
+
 class TimeGateAudioProcessor final : public juce::AudioProcessor
 {
 public:
@@ -42,6 +45,14 @@ public:
     {
         return bpmForUi.load (std::memory_order_relaxed);
     }
+    bool isOpenForUi() const noexcept
+    {
+        return openForUi.load (std::memory_order_relaxed);
+    }
+    std::uint64_t getOpenStartGenerationForUi() const noexcept
+    {
+        return openStartGenerationForUi.load (std::memory_order_relaxed);
+    }
 
 private:
     enum class GateState
@@ -60,6 +71,8 @@ private:
 
     juce::AudioProcessorValueTreeState parameters;
     std::atomic<double> bpmForUi { std::numeric_limits<double>::quiet_NaN() };
+    std::atomic<bool> openForUi { false };
+    std::atomic<std::uint64_t> openStartGenerationForUi { 0 };
     std::atomic<float>* thresholdParameter { nullptr };
     std::atomic<float>* openTimeParameter { nullptr };
     std::atomic<float>* lockoutTimeParameter { nullptr };

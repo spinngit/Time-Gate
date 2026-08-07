@@ -2,6 +2,7 @@
 
 #include "PluginProcessor.h"
 
+#include <cstdint>
 #include <memory>
 
 class TimeGateAudioProcessorEditor final : public juce::AudioProcessorEditor,
@@ -16,6 +17,7 @@ public:
 
 private:
     void timerCallback() override;
+    void updateOpenIndicator (double currentTimeMs);
     void updateNoteDurationReference();
 
     struct Palette final
@@ -115,9 +117,12 @@ private:
     {
     public:
         OpenIndicatorComponent();
+        void setLit (bool shouldBeLit);
         void paint (juce::Graphics& graphics) override;
 
     private:
+        bool lit { false };
+
         JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (OpenIndicatorComponent)
     };
 
@@ -140,6 +145,10 @@ private:
     juce::ComboBox noteDurationValueComboBox;
     juce::Label noteDurationTimingLabel;
     OpenIndicatorComponent openIndicator;
+
+    std::uint64_t lastSeenOpenStartGeneration { 0 };
+    double openIndicatorHoldUntilMs { 0.0 };
+    double lastNoteDurationUpdateTimeMs { 0.0 };
 
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> thresholdAttachment;
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> openTimeAttachment;

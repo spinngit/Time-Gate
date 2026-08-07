@@ -196,6 +196,7 @@ void TimeGateAudioProcessor::releaseResources()
 void TimeGateAudioProcessor::resetDspState() noexcept
 {
     gateState = GateState::armed;
+    openForUi.store (false, std::memory_order_relaxed);
     remainingStateSamples = 0;
     detectionEnvelope = 0.0f;
     gateEnvelope = 0.0f;
@@ -251,6 +252,8 @@ void TimeGateAudioProcessor::startOpenCycle (float openTimeSeconds,
     if (openSamples > 0)
     {
         gateState = GateState::open;
+        openForUi.store (true, std::memory_order_relaxed);
+        openStartGenerationForUi.fetch_add (1, std::memory_order_relaxed);
         remainingStateSamples = openSamples;
         openCycleSamples = openSamples;
         openSampleIndex = 0;
@@ -275,6 +278,7 @@ void TimeGateAudioProcessor::startOpenCycle (float openTimeSeconds,
     fadeOutSamples = 0;
     gateEnvelope = 0.0f;
     gateState = GateState::lockout;
+    openForUi.store (false, std::memory_order_relaxed);
     remainingStateSamples = secondsToSamples (lockoutTimeSeconds);
 }
 
@@ -449,6 +453,7 @@ void TimeGateAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer,
             if (remainingStateSamples == 0)
             {
                 gateState = GateState::lockout;
+                openForUi.store (false, std::memory_order_relaxed);
                 remainingStateSamples = secondsToSamples (lockoutTimeSeconds);
                 openCycleSamples = 0;
                 openSampleIndex = 0;
