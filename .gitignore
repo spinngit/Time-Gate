@@ -3,6 +3,12 @@
 /build-*/
 /out/
 CMakeUserPresets.json
+CMakeCache.txt
+CMakeFiles/
+cmake-build-*/
+cmake_install.cmake
+install_manifest.txt
+CTestTestfile.cmake
 
 # Visual Studio
 /.vs/
@@ -10,6 +16,33 @@ CMakeUserPresets.json
 *.suo
 *.VC.db
 *.VC.VC.opendb
+*.sln
+*.vcxproj
+*.vcxproj.filters
+*.obj
+*.pdb
+*.ilk
+*.idb
+*.tlog
+*.lastbuildstate
+*.exp
+*.lib
+*.dll
+*.exe
+
+# VST3 build artifacts
+*.vst3
+
+# IDE settings
+.idea/
+.vscode/
+
+# Cache, logs, and temporary files
+.cache/
+*.cache
+*.log
+*.tmp
+*.temp
 
 # Windows
 Thumbs.db
