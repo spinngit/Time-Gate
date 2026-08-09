@@ -5,7 +5,7 @@ project(TimeGate VERSION 0.1.0 LANGUAGES C CXX)
 add_subdirectory(external/JUCE)
 
 juce_add_plugin(TimeGate
-    COMPANY_NAME "Spinnage"
+    COMPANY_NAME "Spinnage Factory"
     BUNDLE_ID "net.spinnage.timegate"
     IS_SYNTH FALSE
     NEEDS_MIDI_INPUT FALSE

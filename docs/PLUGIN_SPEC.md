@@ -2225,7 +2225,7 @@ Draft 0.23では、Mapping入力、Apply、Reset、およびCopy Settingsを追�
 
 - プラグイン名: Time Gate
 - 開発バージョン: 0.1.0
-- メーカー／ブランド名: Spinnage
+- メーカー／ブランド名: Spinnage Factory
 - Manufacturer Code: Spng
 - Plugin Code: Tgat
 - Bundle Identifier: net.spinnage.timegate
