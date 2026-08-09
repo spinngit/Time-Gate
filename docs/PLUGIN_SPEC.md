@@ -1,6 +1,6 @@
 # Time Gate Plugin Specification
 
-- 文書状態: Draft 0.23
+- 文書状態: Draft 0.24
 - プラグイン名: Time Gate
 - 対象: Windows x64 / VST3 / Ableton Live
 - 実装技術: C++ / JUCE / CMake
@@ -8,7 +8,8 @@
 
 ## 変更履歴
 
-- Draft 0.23: UI-3第11単位「開発者用パネル基盤」を正式な次工程として追加。将来のThreshold／Time操作マッピング調整機能を載せるための内部開発専用パネルについて、`PluginEditor.cpp`の匿名namespace内に置くfile-localな`constexpr bool isDebug = false`、通常モードの既存960×540・640×360～1920×1080・16:9・現行スケール経路の完全維持、Debugモードの1500×540論理キャンバス、左960×540通常UIと右540×540 DeveloperPanel、隙間なし配置、25:9固定比、2/3～2倍の共通一様スケーリング、および1000×360～3000×1080のDebug専用サイズ範囲を確定。DeveloperPanelはEditor所有のprivate nested Componentとして新規ファイルや動的確保なしで実装し、本単位では既存Paletteのパネル色`#2E3134`による背景と通常枠色`#565B61`による1.0 logical pxの角丸なし内側枠だけを描画する。見出し、Mapping調整、Apply、Reset、Copy Settings、パネル内入力、APVTS、Automation、Plugin state、Processor、DSP、OPEN、NDR、およびTimerの変更は後工程または対象外とし、第11単位専用の受入れ条件を追加
+- Draft 0.24: 実際の楽曲制作で確認した現在の通常UI、ノブ操作感、およびパラメータ範囲を完成仕様として正式採用。Threshold、Open Time、およびLockout Timeは現在のAPVTSのrange、interval、skew、正規化マッピング、およびparameter IDを維持し、独自操作マッピングの追加開発を中止する。UI-3第11単位で完成したDeveloperPanel基盤、`isDebug`仕様、Debug時のサイズ・配置、および受入れ記録は維持する一方、Threshold／Time Mapping調整、Apply、Reset、およびCopy Settingsは過去の検討記録として整理し、今後の工程および未決事項から除外
+- Draft 0.23: UI-3第11単位「開発者用パネル基盤」を正式な次工程として追加。将来のThreshold／Time操作マッピング調整機能を載せるための内部開発専用パネルについて、`PluginEditor.cpp`の匿名namespace内に置くfile-localな`constexpr bool isDebug = false`、通常モードの既存960×540・640×360～1920×1080・16:9・現行スケール経路の完全維持、Debugモードの1500×540論理キャンバス、左960×540通常UIと右540×540 DeveloperPanel、隙間なし配置、25:9固定比、2/3～2倍の共通一様スケーリング、および1000×360～3000×1080のDebug専用サイズ範囲を確定。DeveloperPanelはEditor所有のprivate nested Componentとして新規ファイルや動的確保なしで実装し、本単位では既存Paletteのパネル色`#2E3134`による背景と通常枠色`#565B61`による1.0 logical pxの角丸なし内側枠だけを描画する。見出し、Mapping調整、Apply、Reset、Copy Settings、パネル内入力、APVTS、Automation、Plugin state、Processor、DSP、OPEN、NDR、およびTimerの変更は後工程または対象外とし、第11単位専用の受入れ条件を追加。この追加機能の後工程計画はDraft 0.24で中止した
 - Draft 0.22: UI-3第10単位「OPENインジケーターの動的連動」について、実際に`GateState::open`へ入った開始だけを保持する`std::atomic<std::uint64_t>`のgeneration counterと、現在実際にOPEN中かを示す`std::atomic<bool>`をProcessorから読み取り専用getterで共有する方式を確定。Open Timeが0サンプルで直接LOCKOUTへ進む場合はcounterを増加させず点灯しない。Editor所有の単一Timerを約60 Hzで動かし、OPEN表示は毎tick確認する一方、Note Duration ReferenceはMessage Thread上の経過時間で従来どおり500 msごとに更新する。UI上の100 ms保持は`juce::Time::getMillisecondCounterHiRes()`によるEditorローカル状態だけで管理し、DSP時間へ影響させない。新規Editorは現在counterを基準値として過去イベントを無視し、生成時にDSPが現在OPENなら即時点灯して最低100 ms保持する。OPEN表示はAPVTS、DAW Automation、および状態保存の対象外とし、bounds`301, 99, 208, 208`を含む既存レイアウト、色、枠、文字なし外観を維持する。CMake構成とWindows x64 Releaseビルドは警告0・エラー0で成功し、生成した`Time Gate.vst3`を`S:\VST3\SpinnageFactory`へテスト配置した。ユーザーがAbleton Live上で通常OPEN、数msの極短OPEN、Open Time 0、Editor閉鎖中の過去イベント、現在OPEN中のEditor再生成、SHOT／RETRIG、および960×540／640×360の表示と既存UI回帰を手動確認し、すべて合格と判定したため、第10単位を正式完了とする
 - Draft 0.21: UI-3第9単位「音価選択ComboBox／PopupMenuと6音価の切り替え」について、中央の音価選択をTrigger Mode ComboBoxと同じ箱型外観とし、既存`TimeGateLookAndFeel`のComboBox／PopupMenu描画を再利用すること、中央bounds`520, 464, 129, 36`と横1行レイアウトを維持すること、6音価と各換算式、初期選択`1/16`、選択直後の即時再計算、およびBPM追従用500 ms Timerの継続を確定。音価選択はEditorローカル状態だけで保持し、新規Editor生成時だけ`1/16`へ初期化し、同一Editorのhide／showでは現在選択を維持する。APVTS、DAW Automation、Plugin state、Open Time／Lockout Timeへの転送、およびテンポ同期の対象にはしない。Ableton Live受入れ中の外観調整として、Trigger Mode ComboBoxの960×540基準boundsを`305, 353, 199, 36`へ変更し、x座標と従来幅`199 logical px`を維持したままNDR音価選択ComboBoxと高さ`36 logical px`へ統一する。両ComboBoxのPopupMenu項目高は既存JUCE／LookAndFeelの標準挙動に従い、専用の抑制または固定処理を追加しない。高さ統一後のWindows x64 Release再ビルドは警告0・エラー0で成功し、VST3を`S:\VST3\SpinnageFactory`へ再配置した。ユーザーがAbleton Live上で960×540および640×360の最終外観と機能を手動確認し、第8単位で未確認だった640×360の動的NDR表示を含めて合格と判定したため、第9単位を正式完了とする。次工程はUI-3第10単位「OPENインジケーターの動的連動」とする
 - Draft 0.20: UI-3第8単位「BPM取得と固定1/16 Note Duration Referenceの動的表示」について、Windows x64 Releaseビルドが最終警告0・エラー0で成功し、ユーザーがAbleton Live上で手動受入れを実施。`124.00 BPM`で`120.97 ms / 124.00 BPM`、`100.00 BPM`への変更後に`150.00 ms / 100.00 BPM`へ正常追従すること、500 ms周期を参照表示の正式な更新速度とすること、UI再表示時に最新BPMが直ちに表示され、古い124 BPM表示または静的テスト値が残らないこと、および既存NDR外観・既存コントロール・APVTS／Automation／状態保存・ゲートDSP・CMake・JUCEに回帰または変更がないことを受入れ、第8単位を正式完了。次工程をUI-3第9単位「音価選択ComboBox／PopupMenuと6音価の切り替え」とする
@@ -187,6 +188,13 @@ Trigger ModeはAudioProcessorValueTreeStateへ接続し、DAWプロジェクト�
 - ホストへ公開するプラグインパラメータは、Threshold、Open Time、Lockout Time、Dry/Wet、Trigger Modeの5つだけである。
 - 通常UIには、上記5つのプラグインパラメータを操作するコントロールのみを配置する。
 - ゲート状態インジケーター、音価参照表示、IsDebug時の開発者用パネルは非パラメータ要素として許可する。
+
+Draft 0.24以降、現在実装されている通常UIをTime Gateの完成仕様として扱う。
+
+- Thresholdノブ、Open Timeノブ、Lockout Timeノブ、Dry/Wetノブ、Trigger Mode、Note Duration Reference、およびOPENインジケーターは、現在の外観、配置、操作、および連動を維持する
+- Threshold、Open Time、およびLockout Timeのノブ操作には、第6節、第8節、および第9節で定める現在のAPVTSのrange、interval、skew、正規化マッピング、およびparameter IDをそのまま使用する
+- APVTSとは別の独自UI操作マッピング層を追加しない
+- 現在の通常UI、ノブ操作感、またはパラメータ範囲を、理由なく変更する追加工程は設けない
 
 ## 6. パラメータ仕様
 
@@ -664,7 +672,7 @@ Output =
 - 不要なレイテンシーを追加しない
 - 初期版では先読み処理を行わない
 - 音声スレッドからUIを直接更新しない
-- BPM取得、インジケーター、開発者用パネルのデータは、音声スレッドからUIへ直接渡さない
+- BPM取得およびインジケーターのデータは、音声スレッドからUIへ直接渡さない。DeveloperPanelの調整データは実装しない
 - BPM値や状態情報は、ロック不要な方法でUIへ渡す
 - IsDebug = 0の場合、通常ユーザー画面には開発者用パネルを表示しない
 
@@ -710,7 +718,7 @@ Output =
 - DAWのプロジェクト保存と再読み込みで5つの公開パラメータを復元する
 - ARMED、OPEN、LOCKOUT、状態カウンター、検出エンベロープ、ゲート用エンベロープ、再アーム状態などの一時的DSP状態は保存・復元しない
 - プラグイン生成時の安全な初期状態はARMEDとする
-- 音価参照表示、IsDebug、開発者用調整値は保存対象にしない
+- 音価参照表示およびIsDebugは保存対象にしない。DeveloperPanelの調整値は実装しない
 - このホスト状態保存と復元はパラメータ基盤の実装範囲に含める
 - ホスト状態保存はユーザーが名前を付けて管理するプリセット機能とは別の機能とする
 - ユーザー向けプリセット機能は今回実装しない
@@ -1375,7 +1383,7 @@ UI-3第3単位では、以下の5個の静的パラメータ名Labelを共通の
 - 既存の親Componentの変形により、UI全体と同じ比率で拡大・縮小する
 - Slider TextBoxの内部Label、ComboBox内部文字、およびPopupMenu文字はUI-3第3単位の対象外とし、変更しない
 - OPENインジケーター内に文字を追加しない
-- この決定は上記5個の静的パラメータ名Labelだけに適用する。UI全体のフォントファミリーと原則のウェイトおよびスタイルは第19節のUI共通フォント方針に従い、Slider TextBoxはUI-3第5単位の個別仕様に、Trigger Mode ComboBoxおよびそのPopupMenuはUI-3第6単位の個別仕様に、Note Duration Referenceの静的文字はUI-3第7単位の個別仕様に従う。これらを除く文字の基準フォント高は引き続き未決事項とする
+- この決定は上記5個の静的パラメータ名Labelだけに適用する。UI全体のフォントファミリーと原則のウェイトおよびスタイルは第19節のUI共通フォント方針に従い、Slider TextBoxはUI-3第5単位の個別仕様に、Trigger Mode ComboBoxおよびそのPopupMenuはUI-3第6単位の個別仕様に、Note Duration Referenceの静的文字はUI-3第7単位の個別仕様に従う。これらを除く文字の基準フォント高は本単位では個別確定せず当時の未決事項としていたが、Draft 0.24で現在の通常UIを完成仕様として採用したため、現行実装値を維持し追加調整対象にしない
 
 #### 2026-08-06 Ableton Live受入れ結果
 
@@ -1445,7 +1453,7 @@ UI-3第4単位では、以下の4個のロータリーSliderを同一の静的�
 - hover、drag、およびkeyboard focusによる色または形状の変化は付けない
 - Disabled時だけ、中心円、背景円弧、値円弧、およびポインターへ使用する各Palette色のalphaを50%とする
 - Slider TextBox、値文字、直接入力、bounds、range、interval、skew、マウス感度、ドラッグ方式、Attachment、およびAutomationは変更しない
-- 独自UI操作マッピングは本単位の対象外とし、引き続き未決事項とする
+- 独自UI操作マッピングは本単位では実装しなかった。実際の楽曲制作で現行のノブ操作感を正式採用したため、その追加開発はDraft 0.24で中止した
 
 #### 2026-08-06 Ableton Live受入れ結果
 
@@ -1814,11 +1822,11 @@ Draft 0.17に基づくWindows x64 Release VST3について、ユーザーがAble
 
 以上の外観、レイアウト、および操作の確認項目はすべて合格とする。DAWからのBPM取得、固定`1/16`のms実計算、Timer、および動的参照表示はUI-3第8単位で扱い、音価選択動作はUI-3第9単位で扱う。OPENインジケーターの動的連動はUI-3第10単位で扱う。UI-3第7単位「Note Duration Referenceの静的外観とレイアウト」は正式完了とする。
 
-## 20. 開発者用パネル
+## 20. 開発者用パネル（基盤完成済み・追加機能開発中止）
 
-開発者用パネルは、調整終了後に完全削除する機能ではない。
+開発者用パネル基盤はUI-3第11単位で実装・受入れ済みであり、現在のソースコードに存在する。現行の通常版では、file-localな`constexpr bool isDebug = false`によって非表示とする。
 
-最終版のソースコードにも残す、開発・保守用の内部機能として定義する。
+Draft 0.24では、DeveloperPanelへのMapping調整機能の追加開発を中止する。基盤自体を今後削除するか維持するかは本改訂では規定せず、追加機能を実装しないことだけを確定する。
 
 - 別ウィンドウではなく、通常UIの右側へ拡張表示する
 - `IsDebug = 0`の場合は非表示
@@ -1838,7 +1846,7 @@ Draft 0.17に基づくWindows x64 Release VST3について、ユーザーがAble
 
 ### UI-3第11単位のDeveloperPanel基盤
 
-UI-3第11単位の目的は、将来のThreshold／Time操作マッピング調整機能を載せるための、内部開発専用パネルの表示・リサイズ基盤を作ることである。本単位では調整機能そのものを実装しない。
+UI-3第11単位では、当時検討していたThreshold／Time操作マッピング調整機能のため、内部開発専用パネルの表示・リサイズ基盤を実装した。調整機能そのものは実装しておらず、その追加開発はDraft 0.24で中止した。
 
 DeveloperPanelは次の構造とする。
 
@@ -1846,12 +1854,12 @@ DeveloperPanelは次の構造とする。
 - Editorが値メンバーとして所有し、新規ソースファイルおよび動的確保を追加しない
 - `isDebug == false`では表示せず、通常UIのComponent構成およびboundsを変更しない
 - `isDebug == true`では第16節のDeveloperPanel領域へ表示する
-- 将来、Mapping入力、Apply、Reset、およびCopy Settingsを同Componentへ追加できる所有境界とする
+- Mapping入力、Apply、Reset、およびCopy Settingsを同Componentへ追加できる所有境界として実装したが、これらの追加開発はDraft 0.24で中止した
 - 本単位では背景色`#2E3134`と枠色`#565B61`による背景および枠だけを描画する
 - 枠幅は`1.0 logical px`、パネルboundsの内側描画、角丸なしとし、第19節の既存メインパネル外枠仕様を再利用する
 - UI-3カラーパレットへ新しい色を追加せず、既存のPalette定義を使用する
 - 本単位では見出し、ラベル、ボタン、Slider、入力欄、またはその他の仮Componentを追加しない
-- パネル内部余白および将来の項目配置は後工程で決定する
+- 追加機能を実装しないため、パネル内部余白および調整項目の配置は仕様化しない
 
 UI-3第11単位では、以下を実装または変更しない。
 
@@ -1865,94 +1873,21 @@ UI-3第11単位では、以下を実装または変更しない。
 - Processor、DSP、Attack、Release、およびFade
 - OPENインジケーター、Note Duration Reference、および既存Timer
 
-UI-3第11単位より後の工程では、開発者用パネルで以下を調整できるようにする。
+### DeveloperPanel追加機能の検討記録（追加開発中止）
 
-Draft 0.5で確定したAPVTSの`NormalisableRange`と正規化マッピングは固定する。以下のThreshold UI MappingとTime UI Mappingは、将来実装する通常UI固有の操作マッピングだけを指し、APVTSの正規化マッピングを変更しない。
+Draft 0.23では、APVTSの既存仕様とは別の通常UI固有操作マッピングと、その調整用DeveloperPanel機能を後工程として検討した。Draft 0.24では、実際の楽曲制作で現在のノブ操作感に問題がないことを確認したため、以下の案を未実装のまま追加開発中止とした。これらは現行要件、今後の工程、または未決事項ではない。
 
-### Threshold UI Mapping:
+- Threshold UI Mappingでは、-60～-30 dB、-30～-10 dB、-10～0 dBの区分境界、補間方法、およびノブ可動域の配分を検討した
+- Thresholdの初期候補には、各領域へ約25%／35%／40%を配分する案があった
+- Time UI Mappingでは、10～100 ms付近の操作性、短時間・中時間領域の境界、各領域のノブ可動域、およびUI専用のskew値またはカーブ指数を検討した。このskew候補はAPVTSの現在のskewとは別の案だった
+- Open TimeとLockout Timeへ同じ独自Time UI Mappingを使用する案を検討した
+- DeveloperPanelのMapping入力、Apply、Reset、およびCopy Settingsを検討した
+- Applyで調整値を通常UIへ一時反映し、Resetで初期候補へ戻し、Copy Settingsで全調整値をプレーンテキストとして取得する案を検討した
+- 調整値を公開パラメータ、DAW Automation、またはPlugin stateへ追加せず、APVTSのパラメータ構造を動的に作り直さない案だった
 
-将来の通常UIにおけるThresholdノブの操作感は非線形とする。これはAPVTSの正規化マッピングとは別のUI操作仕様である。
+現在の完成仕様では、第6節、第8節、および第9節で確定したAPVTSのrange、interval、skew、正規化マッピング、およびparameter IDを維持し、別の独自UI操作マッピング層を追加しない。通常UIの直接入力、DAW Automation、Plugin state、Processor、およびDSPも変更しない。Attack、Release、およびFadeは第4節および第10節の内部固定値を維持し、DeveloperPanelの新たな調整対象にしない。
 
-- -10.00～0.00 dBに最も広いノブ操作範囲を割り当てる
-- -30.00～-10.00 dBは標準的な感度とする
-- -60.00～-30.00 dBは比較的短い操作距離で移動できるようにする
-- dB自体が対数表現であることと、通常UIの操作マッピングは別の問題として扱う
-- 純粋な対数関数へ固定しない
-- 滑らかな区分マッピングを第一候補とする
-- 区分境界で操作感に段差が出ないようにする
-- 直接数値入力はThreshold UI Mappingに影響されない
-
-開発者用パネルでは以下を調整する。
-
-- 区分境界
-- 各dB領域へ割り当てるノブ可動域の比率
-- 境界部分の補間方法または滑らかさ
-
-以下は初期候補であり、確定値ではない。
-
-- -60～-30 dB: ノブ可動域の約25%
-- -30～-10 dB: ノブ可動域の約35%
-- -10～0 dB: ノブ可動域の約40%
-
-### Time UI Mapping:
-
-将来の通常UIでは、ノブ位置から時間値への操作マッピングを単純なリニアにしない。これはAPVTSの正規化マッピングとは別のUI操作仕様である。
-
-- アタック抽出で重要になる10～100 ms付近を細かく操作できること
-- 10 ms、20 ms、30 ms、50 msなどを実用的な操作距離で設定できること
-- 数百msから4秒までの長い時間も設定できること
-- Open TimeとLockout Timeには原則として同じTime UI Mappingを使用する
-- 直接数値入力はTime UI Mappingに影響されない
-
-開発者用パネルでは以下を調整する。
-
-- Open TimeとLockout Timeに使用する非線形マッピング
-- 短時間領域の境界
-- 中時間領域の境界
-- 各時間領域へ割り当てるノブ可動域
-- skew値またはカーブ指数を採用する場合はその値
-
-開発者用パネルには以下の操作を配置する。
-
-- Apply
-- Reset
-- Copy Settings
-
-Applyの仕様:
-
-- 入力した調整値を現在の通常UIのノブ操作マッピングへ反映する
-- 再ビルドせず、プラグインを使用しながら操作感を試せること
-- 音声処理を停止させるロックや待機を使用しない
-- 不正な調整値は拒否するか安全な範囲へ制限する
-
-Resetの仕様:
-
-- 開発初期候補の設定値へ戻す
-- Thresholdの初期候補は25% / 35% / 40%の配分を含む
-- Reset後もApply操作によって反映する設計としてよい
-
-Copy Settingsの仕様:
-
-- 現在の全調整値をプレーンテキストとしてクリップボードへコピーする
-- 小数点にはピリオドを使用する
-- 項目名が安定した機械的に読みやすい形式とする
-- Threshold UI MappingとTime UI Mappingの全値を含める
-- コピーしたテキストをChatGPTへ貼り、最終値を仕様書および固定コードへ正確に転記できること
-- スクリーンショットがなくても、Copy Settingsの結果だけで全調整値を確認できること
-
-開発者用パネルの調整値について、以下を明記する。
-
-- 通常のプラグインパラメータにはしない
-- DAWオートメーション一覧へ表示しない
-- 通常ユーザーの保存状態を汚さない
-- パラメータIDを変更しない
-- ホストから見えるパラメータ範囲を変更しない
-- APVTSの`NormalisableRange`、interval、正規化マッピングを変更しない
-- 開発中に調整するのは、主として通常UIのノブ位置・操作距離と実値の対応である
-- 登録済みAudioProcessorValueTreeStateのパラメータ構造を動的に作り直さない
-- マッピング確定後も、IsDebugを1にすれば再調整可能とする
-
-開発者用パネルの将来の調整項目、内部余白、および項目配置は後工程で確定する。UI-3第11単位のDeveloperPanel論理サイズ、配置、表示条件、背景、および枠は本節と第16節の値を正式仕様とする。
+UI-3第11単位のDeveloperPanel論理サイズ、配置、表示条件、背景、および枠は、本節と第16節の完成済み基盤仕様として維持する。
 
 ## 21. ライセンスと配布方針
 
@@ -2020,9 +1955,9 @@ JUCEの利用条件については、配布前の再確認事項として残す�
 - Dry/Wetで`50.0`、`50.5 %`、`abc`、`NaN`、`Infinity`を不正入力として拒否し、現在の有効値を変更しない
 - Dry/WetのSlider操作、正常なTextBox直接入力、Ableton Live側操作、オートメーション、Live Set保存・復元、およびUI再表示で整数パーセント単位の同期を維持する
 - 0.00 dBと-60.00 dBへ正確に到達できる
-- -10.00～0.00 dB付近を細かくノブ操作できる
-- 区分境界で操作感の明確な段差がない
-- 直接入力はノブマッピングに影響されない
+- 現在のThresholdノブで-10.00～0.00 dB付近を細かく操作できる
+- 現在のThresholdノブの全操作範囲で、操作感に明確な段差がない
+- 直接入力が、現在のSlider／APVTS正規化マッピングに左右されず実値を設定できる
 - 持続する低音がThreshold以上でも、波形の各周期を別々のアタックとして誤検出しない
 - 明確に分離した16分音符のシンセベースでは、各ノートのアタックを個別に検出できる
 - Threshold付近の微小な揺れで連続トリガーしない
@@ -2032,7 +1967,7 @@ JUCEの利用条件については、配布前の再確認事項として残す�
 - Dry/Wet 100%で、指定したOpen Time分のアタック断片を抽出できる
 - SHOTと長いLockout Timeを組み合わせ、一定区間内の最初のアタックだけを抽出できる
 - 長いLockout Timeによる抽出が、ホスト小節頭への強制同期ではないことを確認できる
-- 10～100 ms付近を無理なく調整できる
+- 現在のOpen TimeノブおよびLockout Timeノブで10～100 ms付近を無理なく調整できる
 - Open Timeを直接入力できる
 - Lockout Timeを直接入力できる
 - 0秒と4秒へ正確に到達できる
@@ -2263,7 +2198,7 @@ Draft 0.22に基づくUI-3第10単位「OPENインジケーターの動的連動
 - 通常UIとDeveloperPanelが同じ倍率で一様に拡大・縮小される
 - Apply、Reset、Copy Settings、Mapping入力、およびその他の調整機能が存在しない
 
-両モードで、既存のAudioProcessorValueTreeState Attachments、SafeTextSlider、OPENインジケーター、Note Duration Reference、約60 Hz Timer、DSP、および音声出力に変更または回帰がないことを確認する。CMake構成、Windows x64 Releaseビルド、VST3テスト配置、およびAbleton Liveによる手動受入れは、本単位の実装後に別工程で行う。
+両モードで、既存のAudioProcessorValueTreeState Attachments、SafeTextSlider、OPENインジケーター、Note Duration Reference、約60 Hz Timer、DSP、および音声出力に変更または回帰がないことを確認する。CMake構成、Windows x64 Releaseビルド、VST3テスト配置、およびAbleton Liveによる手動受入れは、本単位の実装後に別工程で行う受入れ計画としていた。
 
 #### 2026-08-07 Windows x64 Release／Ableton Live受入れ結果
 
@@ -2280,19 +2215,9 @@ Draft 0.23に基づくUI-3第11単位「開発者用パネル基盤」につい�
 
 以上の通常モード、Debugモード、ビルド、配置、および既存機能回帰の確認項目はすべて合格とし、UI-3第11単位「開発者用パネル基盤」を正式完了とする。
 
-### 開発者用パネル完成時の受入れ条件（後工程）
+### DeveloperPanel追加機能の旧受入れ案（追加開発中止）
 
-- IsDebug = 0で表示されない
-- IsDebug = 1で通常UIの右側へ表示される
-- 表示時にプラグインウィンドウの横幅が広がる
-- Applyが動作する
-- Resetが動作する
-- Copy Settingsが動作する
-- Copy Settingsの結果から全調整値を確認できる
-- 調整値がDAWオートメーション一覧へ現れない
-- 調整値が通常ユーザーのパラメータ保存状態を変更しない
-- マッピング調整のたびに再ビルドする必要がない
-- IsDebugの切り替え自体は再ビルドで行う
+Draft 0.23では、Mapping入力、Apply、Reset、およびCopy Settingsを追加したDeveloperPanelの完成時受入れ条件を検討していた。Draft 0.24でこれらの追加開発を中止したため、この旧案は現行の受入れ条件または後工程として扱わない。UI-3第11単位の基盤受入れ結果は前項のとおり維持する。
 
 ## 24. 確定済みプロジェクト設定
 
@@ -2339,25 +2264,14 @@ Manufacturer CodeとPlugin Codeは大文字・小文字を含めて、上記の4
 
 ## 25. 未決事項
 
-以下を未決事項として残す。
+現時点では、以下だけを未決事項として残す。
 
-- 通常UIにおけるThreshold操作マッピングの正確な区分境界
-- 通常UIにおけるThreshold各領域への正確なノブ可動域配分
-- 通常UIにおけるThreshold区分境界の正確な補間方法
-- 通常UIにおけるOpen Time／Lockout Timeの正確な非線形カーブ
-- 通常UIにおけるOpen Time／Lockout Time操作マッピングの区分境界
-- 通常UIにおけるOpen Time／Lockout Time各領域への正確なノブ可動域配分
-- 通常UIの時間操作マッピングでskew factorまたは区分マッピングのどちらを使用するか
-- 開発者用パネル内部の余白および将来の調整項目の正確な配置
-- UI-3第6単位で確定したTrigger Mode ComboBoxの左内側余白と右端の矢印領域、UI-3第7単位で確定したNote Duration Reference各静的内容領域の配置から生じる余白、およびUI-3第9単位で同じComboBox余白と確定boundsを使用するNDR音価選択を除くUIの余白
-- UI-3第3単位で確定した5個の静的パラメータ名Label、UI-3第5単位で確定した4個のSlider TextBox、UI-3第6単位で確定したTrigger Mode ComboBox／PopupMenu、UI-3第7単位で確定したNote Duration Referenceの静的文字、およびUI-3第9単位で同じLookAndFeelを使用するNDR音価選択ComboBox／PopupMenuを除くUI全体のフォントサイズ
-- UI-3第2単位で確定したメインパネル外枠、縦区切り線、およびOPENインジケーター枠、UI-3第4単位で確定したロータリーノブの背景円弧、値円弧、およびポインター、UI-3第5単位で確定したSlider TextBoxの通常枠および編集focus枠、UI-3第6単位で確定したTrigger Mode ComboBoxの枠およびPopupMenuの外枠、ならびにUI-3第9単位で同じLookAndFeelを使用するNDR音価選択ComboBoxの枠およびPopupMenuの外枠を除く線幅
-- 独自ノブ操作マッピングの詳細
-- 実装後の視認性確認で調整する細部
 - JUCEライセンス条件と配布形態の最終確認
+
+Draft 0.24で現在の通常UIとノブ操作感を完成仕様として採用したため、通常UIの余白、フォントサイズ、線幅、視認性の細部、およびThreshold／Open Time／Lockout Timeの独自操作マッピングは、今後の調整項目または未決事項として扱わない。現行実装と各確定済みUI仕様を維持する。
 
 UI-3第8単位のBPM共有型、取得不能表現、Timer周期、即時更新、停止中に`processBlock()`が呼ばれない場合の扱い、および固定`1/16`の換算・表示には未決事項を残さない。UI-3第9単位の音価選択ComboBox／PopupMenu外観、bounds、6音価と換算式、初期選択、音価変更直後の即時更新、Timer継続、およびEditorローカル状態の扱いにも未決事項を残さない。UI-3第10単位のDSPからUIへの通知、OPEN開始counter、現在OPEN共有値、atomicのmemory order、Editor生成時の基準同期、短いOPENイベントの検出、100 ms保持の時刻管理、単一TimerとNote Duration Referenceの500 ms更新の共存、点灯色、輝度、グロー、およびboundsにも未決事項を残さない。
 
-UI-3第11単位のIsDebug定義場所、既定値、切り替え方法、通常／Debugモードの論理サイズ、サイズ範囲、固定アスペクト比、共通スケーリング、DeveloperPanelの論理bounds、所有方法、背景色、枠色、見出しなし外観、および明示的な非対象には未決事項を残さない。DeveloperPanel内部の将来の調整項目と配置、および独自ノブ操作マッピングの詳細は後工程の未決事項として維持する。
+UI-3第11単位のIsDebug定義場所、既定値、切り替え方法、通常／Debugモードの論理サイズ、サイズ範囲、固定アスペクト比、共通スケーリング、DeveloperPanelの論理bounds、所有方法、背景色、枠色、見出しなし外観、および明示的な非対象には未決事項を残さない。DeveloperPanel内部の調整項目、Mapping入力、Apply、Reset、Copy Settings、および独自ノブ操作マッピングは追加開発中止とし、後工程の未決事項にはしない。
 
 上記に残した項目を推測で確定しないでください。
