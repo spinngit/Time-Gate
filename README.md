@@ -1,5 +1,7 @@
 # Time Gate
 
+<img width="963" height="567" alt="image" src="https://github.com/user-attachments/assets/f54e5ec6-bd4d-43d4-abe7-b57d6fc65542" />
+
 Time Gate is a Windows VST3 audio effect built with JUCE. After the detector has been re-armed below the Threshold, a rising input level through the Threshold triggers a fixed OPEN period followed by a Lockout period. Unlike a level gate that remains open while the signal stays above its threshold, Time Gate closes when its configured Open Time ends.
 
 This makes it useful for isolating consistent attack-length fragments from sounds with long sustain or decay, such as synthesizer bass parts, before processing those fragments with other effects.
